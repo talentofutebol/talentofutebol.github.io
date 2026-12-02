@@ -1,6 +1,6 @@
-import { liveApi, demoApi } from './api.js?v=3';
+import { liveApi, demoApi } from './api.js?v=5';
 import { POS, POSAB, SLOT_AB, SLOT_NAME, TEAM, ROLE, DEF_RULES, RULE_NAMES, RANKS, HALL, esc, today, fdate, fmonth, hhmm, first, okPhoto, nextWednesday,
-  rulesFor, slotsOf, grid, played, matchStats, compute, order, winners, photoFromFile } from './logic.js?v=3';
+  rulesFor, slotsOf, grid, played, matchStats, compute, order, winners, photoFromFile } from './logic.js?v=5';
 
 /* ---------- ícones (traço único, estilo Lucide) ---------- */
 const P = {
@@ -14,10 +14,16 @@ const P = {
   boot: '<path d="M4 15V6h6v4l9 3c1.2.4 2 1.5 2 2.8V18H4z"/><path d="M4 15h17"/>', glove: '<path d="M7 21v-6L4 11V8a1.5 1.5 0 0 1 3 0v1V5a1.5 1.5 0 0 1 3 0v4V4a1.5 1.5 0 0 1 3 0v5V5a1.5 1.5 0 0 1 3 0v8l-2 2v6z"/>',
   crown: '<path d="M3 18h18M4 8l4 4 4-7 4 7 4-4-2 10H6z"/>', handshake: '<path d="M3 11l4-4 5 3 5-3 4 4-4 4-3-2-2 2-3-2-2 2z"/>', assist: '<path d="M4 18l6-6 3 3 7-7"/><path d="M14 8h6v6"/>',
   list: '<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>', cog: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-2.7 1.1V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-2.7-1.1l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.6 1.6 0 0 0 3.6 15H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.1-2.7l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.6 1.6 0 0 0 9.7 4.6V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 2.7 1.1l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0 1.1 2.7H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5.3z"/>',
+  moon: '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>', sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
   key: '<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3"/>', flag: '<path d="M5 21V4h11l-2 4 2 4H5"/>', person: '<circle cx="12" cy="8" r="4"/><path d="M4 21c.8-4 4-6 8-6s7.2 2 8 6"/>',
 };
 const ic = (k, cls = '') => `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true">${P[k]}</svg>`;
 const SIL = '<svg viewBox="0 0 40 40" aria-hidden="true" style="width:80%;height:80%"><circle cx="20" cy="15" r="7.5" fill="currentColor"/><path d="M5 41c0-9.5 6.7-14.5 15-14.5S35 31.5 35 41z" fill="currentColor"/></svg>';
+
+/* ---------- tema claro/noturno ---------- */
+const isDark = () => document.documentElement.dataset.theme === 'dark';
+function setTheme(t) { document.documentElement.dataset.theme = t; const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = t === 'dark' ? '#000000' : '#ffc61a'; try { localStorage.setItem('tema', t); } catch {} }
+(() => { let t = null; try { t = localStorage.getItem('tema'); } catch {} setTheme(t || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')); })();
 
 /* ---------- estado ---------- */
 const S = { api: null, D: null, uid: null, route: 'inicio', ui: { rank: 'pts', statSort: 'pts', season: null, jm: null, menu: null, drawer: false, sheet: false, sheetEdit: false, form: null }, seen: new Set(), lastConf: {}, authMode: 'in' };
@@ -59,12 +65,14 @@ function frame(body) {
   const extra = [['estatisticas', 'Estatísticas', 'chart'], ['elenco', 'Elenco', 'users'], ['hall', 'Hall da Family', 'trophy'], ['diretoria', isAux() ? 'Painel do Auxiliar' : 'Diretoria', 'shield']];
   return `<header class="top"><button class="icon-btn" data-act="drawer" aria-label="Abrir menu" aria-expanded="${S.ui.drawer}">${ic('menu')}</button>
     <span class="brand"><img src="icon.svg" alt="">Futebol do <b>Gordo</b></span>
+    <button class="icon-btn moon" data-act="theme" aria-label="${isDark() ? 'Usar modo claro' : 'Usar modo noturno'}">${ic(isDark() ? 'sun' : 'moon')}</button>
     <button class="me" data-act="sheet" aria-label="Meu perfil">${me && okPhoto(me.photo) ? `<img src="${me.photo}" alt="">` : me ? esc(me.full_name.slice(0, 2).toUpperCase()) : ic('person')}</button></header>
   ${S.ui.drawer ? '<div class="drawer-scrim" data-act="drawer"></div>' : ''}
   <nav class="drawer ${S.ui.drawer ? 'open' : ''}" aria-label="Menu">
     <div class="head"><span class="brand"><img src="icon.svg" alt="">Futebol do <b>Gordo</b></span><button class="icon-btn close" data-act="drawer" aria-label="Fechar menu">${ic('x')}</button></div>
     ${NAV.map(link).join('')}<hr>${extra.map(link).join('')}<hr>
     <button class="nav" data-act="sheet">${ic('person')}Meu perfil</button>
+    <button class="theme-toggle" role="switch" aria-checked="${isDark()}" data-act="theme">${ic('moon')}Modo noturno<span class="sw" aria-hidden="true"></span></button>
     ${S.api.demo ? `<button class="nav" data-act="exitdemo">${ic('out')}Sair da demonstração</button>` : `<button class="nav" data-act="signout">${ic('out')}Sair da conta</button>`}
     <p class="foot">${me ? esc(me.full_name) + '<br>' : ''}<span class="badge ${r === 'diretor' ? 'gold' : r === 'co_diretor' ? 'azul' : r === 'auxiliar' ? 'ok' : ''}">${ROLE[r]}</span><br>Toda quarta, 20h · Temporada ${esc(season())}</p>
   </nav>
@@ -369,7 +377,8 @@ function authView(err = '') {
       <button class="btn primary big block" type="submit">${up ? 'Criar conta e entrar' : 'Entrar'}</button>
       ${up ? '<p class="muted small">O acesso é liberado na hora. Você entra como Jogador.</p>' : ''}
     </section>
-    <button type="button" class="btn ghost" data-act="demo">${ic('play')}Ver demonstração sem conta</button></form></div>`;
+    <button type="button" class="btn ghost" data-act="demo">${ic('play')}Ver demonstração sem conta</button>
+    <button type="button" class="btn ghost" data-act="theme">${ic(isDark() ? 'sun' : 'moon')}${isDark() ? 'Modo claro' : 'Modo noturno'}</button></form></div>`;
 }
 
 /* ---------- render ---------- */
@@ -391,6 +400,7 @@ const int = s => Math.max(0, Math.round(+val(s) || 0));
 async function run(fn, msg) { try { await fn(); await reload(); if (msg) toast(msg); } catch (e) { console.error(e); say(e); } }
 const A = {
   drawer() { S.ui.drawer = !S.ui.drawer; render(); },
+  theme() { setTheme(isDark() ? 'light' : 'dark'); render(); },
   sheet() { S.ui.sheet = !S.ui.sheet; S.ui.sheetEdit = false; S.ui.drawer = false; render(); },
   sheetedit() { S.ui.sheetEdit = !S.ui.sheetEdit; render(); },
   rank(b) { S.ui.rank = b.dataset.id; render(); },
