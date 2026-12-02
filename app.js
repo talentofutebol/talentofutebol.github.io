@@ -1,6 +1,6 @@
-import { liveApi, demoApi } from './api.js?v=17';
+import { liveApi, demoApi } from './api.js?v=19';
 import { POS, POSAB, SLOT_AB, SLOT_NAME, TEAM, ROLE, DEF_RULES, RULE_NAMES, RANKS, HALL, esc, today, fdate, fmonth, hhmm, first, okPhoto,
-  rulesFor, slotsOf, grid, played, matchStats, compute, order, winners, photoFromFile } from './logic.js?v=17';
+  rulesFor, slotsOf, grid, played, matchStats, compute, order, winners, photoFromFile } from './logic.js?v=19';
 
 /* ---------- ícones (traço único, estilo Lucide) ---------- */
 const P = {
@@ -65,12 +65,12 @@ function frame(body) {
   const link = ([k, n, i]) => `<a href="#${k}" data-go="${k}" ${cur(k) ? 'aria-current="page"' : ''}>${ic(i)}${n}</a>`;
   const extra = [['estatisticas', 'Estatísticas', 'chart'], ['elenco', 'Elenco', 'users'], ['hall', 'Hall da Family', 'trophy'], ['diretoria', isAux() ? 'Painel do Auxiliar' : 'Diretoria', 'shield']];
   return `<header class="top"><button class="icon-btn" data-act="drawer" aria-label="Abrir menu" aria-expanded="${S.ui.drawer}">${ic('menu')}</button>
-    <span class="brand"><img src="personagem-rosto.svg" alt="">Talento <b>Futebol</b></span>
+    <span class="brand"><img src="mascote.svg" alt="">Talento <b>Futebol</b></span>
     <button class="icon-btn moon" data-act="theme" aria-label="${isDark() ? 'Usar modo claro' : 'Usar modo noturno'}">${ic(isDark() ? 'sun' : 'moon')}</button>
     <button class="me" data-act="sheet" aria-label="Meu perfil">${me && okPhoto(me.photo) ? `<img src="${me.photo}" alt="">` : me ? esc(me.full_name.slice(0, 2).toUpperCase()) : ic('person')}</button></header>
   ${S.ui.drawer ? '<div class="drawer-scrim" data-act="drawer"></div>' : ''}
   <nav class="drawer ${S.ui.drawer ? 'open' : ''}" aria-label="Menu">
-    <div class="head"><span class="brand"><img src="personagem-rosto.svg" alt="">Talento <b>Futebol</b></span><button class="icon-btn close" data-act="drawer" aria-label="Fechar menu">${ic('x')}</button></div>
+    <div class="head"><span class="brand"><img src="mascote.svg" alt="">Talento <b>Futebol</b></span><button class="icon-btn close" data-act="drawer" aria-label="Fechar menu">${ic('x')}</button></div>
     ${NAV.map(link).join('')}<hr>${extra.map(link).join('')}<hr>
     <button class="nav" data-act="sheet">${ic('person')}Meu perfil</button>
     <button class="theme-toggle" role="switch" aria-checked="${isDark()}" data-act="theme">${ic('moon')}Modo noturno<span class="sw" aria-hidden="true"></span></button>
@@ -375,14 +375,14 @@ function sheet() {
 /* ---------- entrar / criar conta ---------- */
 function authView(err = '') {
   const up = S.authMode === 'up';
-  const mini = (cls, n, pos, name, d, x, y, z) => `<div class="mc ${cls}" style="--d:${d};--x:${x}%;--y:${y}%;--z:${z}"><div class="mc-in"><b>${n}</b><small>${pos}</small><i>${cls === 'free' ? ic('plus') : cls.includes('you') ? '<img src="personagem-rosto.svg" alt="">' : ic('person')}</i><u>${name}</u></div></div>`;
+  const mini = (cls, n, pos, name, d, x, y, z) => `<div class="mc ${cls}" style="--d:${d};--x:${x}%;--y:${y}%;--z:${z}"><div class="mc-in"><b>${n}</b><small>${pos}</small><i>${cls === 'free' ? ic('plus') : cls.includes('you') ? '<img src="mascote.svg" alt="">' : ic('person')}</i><u>${name}</u></div></div>`;
   return `<div class="auth">
     <section class="auth-hero" aria-hidden="true"><span class="ah-grid"></span>
       <div class="ah-pitch"><span class="ah-line"></span><span class="ah-circle"></span><span class="ah-box t"></span><span class="ah-box b"></span><span class="ah-ball"></span></div>
       <div class="ah-cards">${mini('vm', 88, 'GOL', 'Rafa', 0, 50, 17, .6)}${mini('vm', 84, 'ZAG', 'Thiago', 1, 24, 36, .9)}${mini('free', '', 'MEI', 'Livre', 2, 76, 36, .9)}${mini('az you', 91, 'ATA', 'Você?', 3, 50, 57, 1.4)}${mini('az', 86, 'MEI', 'Bruno', 4, 25, 79, 1.1)}${mini('az', 85, 'ZAG', 'Caio', 5, 75, 79, 1.1)}</div><span class="ah-scan"></span>
     </section>
     <form class="auth-box" data-form="auth" novalidate>
-    <div class="auth-title"><img class="logo-art" src="personagem.svg" alt=""><h1>Talento <b>Futebol</b></h1><p>Acabou o “eu joguei bem”. Agora tem número para provar!</p>
+    <div class="auth-title"><img class="logo-art" src="mascote.svg" alt=""><h1>Talento <b>Futebol</b></h1><p>Acabou o “eu joguei bem”. Agora tem número para provar!</p>
       <ul class="ah-chips"><li>${ic('cal')}Escalação</li><li>${ic('check')}Presença</li><li>${ic('chart')}Ranking</li></ul></div>
     <div class="seg auth-seg" role="group" aria-label="Entrar ou criar conta"><span class="seg-pill" style="transform:translateX(${up ? '100%' : '0'})"></span><button type="button" data-act="authmode" data-id="in" aria-pressed="${!up}">Entrar</button><button type="button" data-act="authmode" data-id="up" aria-pressed="${up}">Criar conta</button></div>
     <section class="panel auth-panel">
@@ -402,7 +402,7 @@ function render() {
   if (!S.api) return;
   document.body.classList.toggle('is-auth', !S.uid || !S.D);
   if (!S.uid) { root().innerHTML = authView(S.authErr); return; }
-  if (!S.D) { root().innerHTML = S.loadErr ? `<div class="auth"><div class="auth-box"><div class="auth-title"><img class="logo-art" src="personagem.svg" alt=""><h1>Talento <b>Futebol</b></h1><p>${esc(S.loadErr)}</p></div><button class="btn primary" onclick="location.reload()">Recarregar</button><button class="btn ghost" data-act="signout">Sair da conta</button></div></div>` : `<main><div class="skeleton"></div><div class="skeleton"></div></main>`; return; }
+  if (!S.D) { root().innerHTML = S.loadErr ? `<div class="auth"><div class="auth-box"><div class="auth-title"><img class="logo-art" src="mascote.svg" alt=""><h1>Talento <b>Futebol</b></h1><p>${esc(S.loadErr)}</p></div><button class="btn primary" onclick="location.reload()">Recarregar</button><button class="btn ghost" data-act="signout">Sair da conta</button></div></div>` : `<main><div class="skeleton"></div><div class="skeleton"></div></main>`; return; }
   const [v, ...rest] = S.route.split('-'), id = rest.join('-');
   const html = (V[v] || V.inicio)(id);
   const keep = document.activeElement && document.activeElement.id, y = scrollY;
@@ -507,7 +507,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && (S.ui.shee
   S.route = location.hash.slice(1) || 'inicio';
   if (new URLSearchParams(location.search).has('demo')) { await A.demo(); return; }
   try { S.api = await liveApi(); }
-  catch (e) { console.error(e); root().innerHTML = `<div class="auth"><div class="auth-box"><div class="auth-title"><img class="logo-art" src="personagem.svg" alt=""><h1>Talento <b>Futebol</b></h1><p>Não foi possível conectar. Confira a internet e recarregue a página.</p></div><button class="btn ghost" data-act="demo">${ic('play')}Ver demonstração</button></div></div>`; S.api = { demo: false }; return; }
+  catch (e) { console.error(e); root().innerHTML = `<div class="auth"><div class="auth-box"><div class="auth-title"><img class="logo-art" src="mascote.svg" alt=""><h1>Talento <b>Futebol</b></h1><p>Não foi possível conectar. Confira a internet e recarregue a página.</p></div><button class="btn ghost" data-act="demo">${ic('play')}Ver demonstração</button></div></div>`; S.api = { demo: false }; return; }
   S.uid = await S.api.session();
   S.api.onAuth(uid => { if (uid !== S.uid) { S.uid = uid; S.D = null; uid ? reload() : render(); } });
   S.api.subscribe(() => S.uid && reload());
