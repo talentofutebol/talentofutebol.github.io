@@ -6,7 +6,7 @@ Site do futebol semanal (Fut 7, Azul × Vermelho) do Daniel, que é o Diretor. F
 - Site estático (HTML, CSS e JavaScript puros, sem build). É publicado pelo GitHub Pages a cada push na branch `main`: https://talentofutebol.github.io
 - Os dados ficam no Supabase (projeto `aegfenseilbwmqkoyiwv`): Postgres com RLS, login por e-mail e senha, Realtime e a Edge Function `cadastro` (cria a conta já confirmada).
 - `index.html`: cabeçalho, metadados e prévia do link (`og.jpg`).
-- `app.js`: telas e ações. `api.js`: acesso ao Supabase (`liveApi`) e o modo de demonstração (`demoApi`, com dados fictícios). `logic.js`: regras de pontuação, rankings e Hall. `mascot.js`: o mascote em SVG. `app.css`: visual.
+- `app.js`: telas e ações. `api.js`: acesso ao Supabase (`liveApi`) e o modo de demonstração (`demoApi`, com dados fictícios). `logic.js`: regras de pontuação, rankings e Hall. `mascot.js`: o mascote em SVG (fonte única do desenho). `mascote.svg`: retrato usado como ícone e logo. `app.css`: visual, em camadas (veja o comentário no topo; a ordem das regras importa).
 - Demonstração sem conta: abra o site com `?demo`.
 
 ## Regras que não podem quebrar

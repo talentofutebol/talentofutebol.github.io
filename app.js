@@ -1,7 +1,10 @@
-import { liveApi, demoApi } from './api.js?v=22';
-import { MASCOT } from './mascot.js?v=22';
+// Talento Futebol — app (telas, ações e renderização).
+// Mapa do arquivo: ícones → tema → estado e auxiliares → rotas → moldura (topo, menu, barra) →
+// ranking → campo e cartinhas → telas (V.*) → formulários → Diretoria → perfil → entrar → render → ações (A.*) → eventos → início.
+import { liveApi, demoApi } from './api.js?v=23';
+import { MASCOT } from './mascot.js?v=23';
 import { POS, POSAB, SLOT_AB, SLOT_NAME, TEAM, ROLE, DEF_RULES, RULE_NAMES, RANKS, HALL, esc, today, fdate, fmonth, hhmm, first, okPhoto,
-  rulesFor, slotsOf, grid, played, matchStats, compute, order, winners, photoFromFile } from './logic.js?v=22';
+  rulesFor, slotsOf, grid, played, matchStats, compute, order, winners, photoFromFile } from './logic.js?v=23';
 
 /* ---------- ícones (traço único, estilo Lucide) ---------- */
 const P = {
@@ -12,7 +15,7 @@ const P = {
   play: '<path d="M7 4l13 8-13 8z"/>', out: '<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H3"/>', chev: '<path d="M9 6l6 6-6 6"/>', back: '<path d="M15 6l-6 6 6 6"/>',
   check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>', plus: '<path d="M12 5v14M5 12h14"/>', star: '<path d="M12 3l2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3 6.4 20.2l1.1-6.2L3 9.6l6.2-.9z" fill="currentColor"/>',
   ball: '<circle cx="12" cy="12" r="9"/><path d="M12 7.5l3.3 2.4-1.2 3.9H9.9L8.7 9.9z"/><path d="M12 3v4.5M15.3 9.9l4.4-1.5M14.1 13.8l2.7 4M9.9 13.8l-2.7 4M8.7 9.9 4.3 8.4"/>',
-  boot: '<path d="M4 15V6h6v4l9 3c1.2.4 2 1.5 2 2.8V18H4z"/><path d="M4 15h17"/>', glove: '<path d="M7 21v-6L4 11V8a1.5 1.5 0 0 1 3 0v1V5a1.5 1.5 0 0 1 3 0v4V4a1.5 1.5 0 0 1 3 0v5V5a1.5 1.5 0 0 1 3 0v8l-2 2v6z"/>',
+  glove: '<path d="M7 21v-6L4 11V8a1.5 1.5 0 0 1 3 0v1V5a1.5 1.5 0 0 1 3 0v4V4a1.5 1.5 0 0 1 3 0v5V5a1.5 1.5 0 0 1 3 0v8l-2 2v6z"/>',
   crown: '<path d="M3 18h18M4 8l4 4 4-7 4 7 4-4-2 10H6z"/>', handshake: '<path d="M3 11l4-4 5 3 5-3 4 4-4 4-3-2-2 2-3-2-2 2z"/>', assist: '<path d="M4 18l6-6 3 3 7-7"/><path d="M14 8h6v6"/>',
   list: '<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>', cog: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-2.7 1.1V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-2.7-1.1l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.6 1.6 0 0 0 3.6 15H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.1-2.7l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.6 1.6 0 0 0 9.7 4.6V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 2.7 1.1l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0 1.1 2.7H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5.3z"/>',
   camera: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
@@ -20,7 +23,6 @@ const P = {
   key: '<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3"/>', flag: '<path d="M5 21V4h11l-2 4 2 4H5"/>', person: '<circle cx="12" cy="8" r="4"/><path d="M4 21c.8-4 4-6 8-6s7.2 2 8 6"/>',
 };
 const ic = (k, cls = '') => `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true">${P[k]}</svg>`;
-const SIL = '<svg viewBox="0 0 40 40" aria-hidden="true" style="width:80%;height:80%"><circle cx="20" cy="15" r="7.5" fill="currentColor"/><path d="M5 41c0-9.5 6.7-14.5 15-14.5S35 31.5 35 41z" fill="currentColor"/></svg>';
 
 /* ---------- tema claro/noturno ---------- */
 const isDark = () => document.documentElement.dataset.theme === 'dark';
@@ -168,7 +170,6 @@ function matchSummary(m) { const rows = slotsOf(S.D, m.id), conf = rows.filter(s
   return `<div class="msum"><div><b class="num">${fdate(m.date)}</b><span>${hhmm(m.time)} · Fut 7</span></div><div class="msum-n"><span><b class="num">${conf}</b>confirmados</span><span><b class="num">${free}</b>vagas livres</span></div></div>`; }
 
 /* ---------- telas ---------- */
-const V = {};
 function countdown(m) {
   const ms = new Date(m.date + 'T' + hhmm(m.time) + ':00') - Date.now();
   if (ms <= -2 * 36e5) return 'Hoje';
@@ -176,6 +177,7 @@ function countdown(m) {
   const d = Math.floor(ms / 864e5), h = Math.floor(ms % 864e5 / 36e5), mi = Math.floor(ms % 36e5 / 6e4);
   return d ? `Faltam ${d}d ${h}h` : h ? `Faltam ${h}h ${mi}min` : `Faltam ${mi}min`;
 }
+const V = {};
 V.inicio = () => {
   const ms = sorted(), nx = upcoming()[0], last = ms.filter(m => m.status === 'encerrada').pop(), me = myPlayer();
   let L = `<header class="hello hero-card"><div class="hero-tx"><h1>${me ? `Fala, ${esc(me.nickname || first(me.full_name))}!` : 'Bem-vindo!'}</h1><p>Acabou o “eu joguei bem”. Agora tem número para provar!</p></div><div class="hero-mascot">${MASCOT}</div></header>`;
@@ -482,7 +484,6 @@ const A = {
   async demo() { S.api = demoApi(); S.uid = 'demo-me'; S.ui.season = '2027'; S.D = await S.api.load(); go('jogos'); toast('Demonstração: nada é salvo.'); },
   exitdemo() { location.hash = ''; location.reload(); },
 };
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && S.ui && S.ui.menu) { S.ui.menu = null; render(); } });
 document.addEventListener('pointermove', e => {
   const h = e.target.closest && e.target.closest('.auth-hero'); if (!h || e.pointerType !== 'mouse') return;
   const r = h.getBoundingClientRect(); h.style.setProperty('--mx', ((e.clientX - r.left) / r.width - .5).toFixed(3)); h.style.setProperty('--my', ((e.clientY - r.top) / r.height - .5).toFixed(3));
