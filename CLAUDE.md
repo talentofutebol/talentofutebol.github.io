@@ -14,6 +14,7 @@ Site do futebol semanal (Fut 7, Azul × Vermelho) do Daniel, que é o Diretor. F
 - Cargos: Diretor (só o Daniel), Co-Diretor (quase tudo, mas não mexe em cargos nem no Diretor) e Auxiliar (só adiciona jogadores e estatísticas; não edita nem apaga). As permissões valem no banco (RLS e triggers), não só na tela.
 - Diretor e Co-Diretor podem colocar, trocar, confirmar e tirar a presença de qualquer jogador nas partidas agendadas.
 - Partidas podem ser em qualquer dia da semana: nada de "quarta-feira" fixo.
+- Votação do craque (MVP): abre sozinha por 24 horas quando a partida é encerrada (tabela `mvp_votes`, voto secreto até a apuração). Um voto por usuário, sem votar em si mesmo, só em quem jogou. A apuração (`close_mvp_vote`) roda ao vencer o prazo ou quando a Diretoria encerra; vencedor único vira o craque da partida (`matches.mvp`); em empate ou sem votos vale a escolha da Diretoria. A Diretoria também pode abrir a votação de uma partida antiga (`reopen_mvp_vote`).
 
 ## Visual
 - Preto, amarelo (#ffc61a) e branco. Abre no modo escuro; o modo claro é branco com preto e amarelo. Azul e vermelho só para identificar os times.

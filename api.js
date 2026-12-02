@@ -1,8 +1,8 @@
 // Duas fontes com a mesma interface: o Supabase de verdade e a demonstração (só na memória do navegador).
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
 
-const TABLES = ['players', 'user_roles', 'matches', 'match_slots', 'stat_entries', 'punishments', 'season_rules', 'hall_picks'];
-const KEYS = { players: 'players', user_roles: 'roles', matches: 'matches', match_slots: 'slots', stat_entries: 'stats', punishments: 'puns', season_rules: 'rules', hall_picks: 'hall' };
+const TABLES = ['players', 'user_roles', 'matches', 'match_slots', 'stat_entries', 'punishments', 'season_rules', 'hall_picks', 'mvp_votes'];
+const KEYS = { players: 'players', user_roles: 'roles', matches: 'matches', match_slots: 'slots', stat_entries: 'stats', punishments: 'puns', season_rules: 'rules', hall_picks: 'hall', mvp_votes: 'votes' };
 const fail = (e) => { const err = new Error(e?.message || 'erro'); err.code = e?.code; throw err; };
 const ok = ({ data, error }) => { if (error) fail(error); return data; };
 
@@ -37,7 +37,7 @@ export async function liveApi() {
       let t;
       const ping = () => { clearTimeout(t); t = setTimeout(cb, 250); };
       const ch = sb.channel('resenha');
-      ['players', 'user_roles', 'matches', 'match_slots', 'stat_entries'].forEach(table => ch.on('postgres_changes', { event: '*', schema: 'public', table }, ping));
+      ['players', 'user_roles', 'matches', 'match_slots', 'stat_entries', 'mvp_votes'].forEach(table => ch.on('postgres_changes', { event: '*', schema: 'public', table }, ping));
       ch.subscribe();
     },
     // jogador
@@ -66,6 +66,10 @@ export async function liveApi() {
       const rows = r.stats.filter(s => s.goals || s.assists || s.saves || s.conceded).map(s => ({ match_id: mid, source: 'oficial', ...s }));
       if (rows.length) ok(await sb.from('stat_entries').insert(rows));
     },
+    // votação do craque
+    async vote(mid, pid) { ok(await sb.from('mvp_votes').insert({ match_id: mid, player_id: pid })); },
+    async closeVote(mid) { ok(await sb.rpc('close_mvp_vote', { mid })); },
+    async reopenVote(mid) { ok(await sb.rpc('reopen_mvp_vote', { mid })); },
     async addPlayer(p) { ok(await sb.from('players').insert(p)); },
     async addStat(e) { ok(await sb.from('stat_entries').insert(e)); },
     async deleteStat(id) { ok(await sb.from('stat_entries').delete().eq('id', id)); },
@@ -167,13 +171,18 @@ function demoData() {
     matches.push({ id: mid, date, time: '20:00', status: 'encerrada', score_azul: sc.azul, score_vermelho: sc.vermelho, mvp });
     for (const [pid, x] of Object.entries(st)) if (x.g || x.a || x.d || x.gs) stats.push({ id: id('s'), match_id: mid, player_id: pid, source: 'oficial', goals: x.g, assists: x.a, saves: x.d, conceded: x.gs });
   });
+  // votação do craque (exemplo): m6 já apurada, m7 aberta
+  matches.forEach(m => { m.vote_closed = m.id !== 'm7'; m.vote_until = m.id === 'm7' ? new Date(Date.now() + 18 * 36e5).toISOString() : null; });
+  const m6 = matches.find(m => m.id === 'm6'), on6 = slots.filter(s => s.match_id === 'm6' && s.attended).map(s => s.player_id).filter(x => x !== m6.mvp);
+  const votes = [...Array(7)].map((_, i) => ({ match_id: 'm6', voter_user: 'u' + i, player_id: i < 4 ? m6.mvp : on6[i % on6.length] }))
+    .concat(['u1', 'u3', 'u5'].map((v, i) => ({ match_id: 'm7', voter_user: v, player_id: slots.filter(s => s.match_id === 'm7')[i + 2].player_id })));
   stats.push({ id: 's-aux', match_id: 'm7', player_id: 'p12', source: 'auxiliar', goals: 1, assists: 0, saves: 0, conceded: 0, created_by: 'u11', created_at: '2027-02-25T10:00:00Z' });
   matches.push({ id: 'm8', date: '2027-03-03', time: '20:00', status: 'agendada' });
   [['azul', 0, 'p0', true], ['azul', 1, 'p3', true], ['azul', 3, 'p9', false], ['azul', 6, 'p12', true], ['vermelho', 0, 'p1', true], ['vermelho', 2, 'p4', true], ['vermelho', 4, 'p10', false], ['vermelho', 6, 'p13', true]]
     .forEach(([team, slot, player_id, confirmed]) => slots.push({ match_id: 'm8', team, slot, player_id, confirmed, attended: null, chosen_at: '2027-03-01T12:00:00Z' }));
   const puns = [{ id: 'x1', player_id: 'p12', date: '2027-02-10', points: 2, reason: 'Chegou atrasado (exemplo)' }];
   const log = [{ id: 1, at: new Date().toISOString(), actor: 'demo-me', entity: 'matches', op: 'UPDATE', detail: { date: '2027-02-24' } }];
-  return { players, roles, matches, slots, stats, puns, rules: [], hall: [], log };
+  return { players, roles, matches, slots, stats, puns, rules: [], hall: [], log, votes };
 }
 
 export function demoApi() {
@@ -184,7 +193,8 @@ export function demoApi() {
   const api = {
     demo: true, D,
     async session() { return uid; }, onAuth() { }, me: () => uid,
-    async signOut() { }, async load() { return clone(); }, subscribe() { },
+    async signOut() { }, subscribe() { },
+    async load() { const c = clone(); c.votes = c.votes.filter(v => v.voter_user === uid || (c.matches.find(m => m.id === v.match_id) || {}).vote_closed); return c; },
     setRole(r) { D.roles.find(x => x.user_id === 'demo-me').role = r; },
     async pick(_X, mid, team, slot, pid) {
       if (D.slots.some(s => s.match_id === mid && s.team === team && s.slot === slot && s.player_id !== pid)) err('ocupada');
@@ -211,11 +221,26 @@ export function demoApi() {
       D.stats = D.stats.filter(s => s.match_id !== mid);
     },
     async saveResult(mid, r) {
-      Object.assign(D.matches.find(m => m.id === mid), { status: 'encerrada', score_azul: r.azul, score_vermelho: r.vermelho, mvp: r.mvp || null });
+      const m = D.matches.find(x => x.id === mid);
+      if (m.status !== 'encerrada' && !m.vote_closed && !m.vote_until) m.vote_until = new Date(Date.now() + 24 * 36e5).toISOString();
+      Object.assign(m, { status: 'encerrada', score_azul: r.azul, score_vermelho: r.vermelho, mvp: r.mvp || null });
       for (const a of r.attendance) Object.assign(D.slots.find(s => s.match_id === mid && s.player_id === a.player_id), { attended: a.attended, absence_reason: a.reason || null });
       D.stats = D.stats.filter(s => !(s.match_id === mid && s.source === 'oficial'));
       r.stats.filter(s => s.goals || s.assists || s.saves || s.conceded).forEach(s => D.stats.push({ id: id('s'), match_id: mid, source: 'oficial', ...s }));
     },
+    async vote(mid, pid) {
+      const m = D.matches.find(x => x.id === mid), me = D.players.find(p => p.user_id === uid);
+      if (!m || m.vote_closed || D.votes.some(v => v.match_id === mid && v.voter_user === uid) || (me && me.id === pid)) err('voto');
+      D.votes.push({ match_id: mid, voter_user: uid, player_id: pid });
+    },
+    async closeVote(mid) {
+      const m = D.matches.find(x => x.id === mid), c = {};
+      D.votes.filter(v => v.match_id === mid).forEach(v => { c[v.player_id] = (c[v.player_id] || 0) + 1; });
+      const top = Math.max(0, ...Object.values(c)), w = Object.keys(c).filter(k => c[k] === top);
+      if (top && w.length === 1) m.mvp = w[0];
+      m.vote_closed = true;
+    },
+    async reopenVote(mid) { Object.assign(D.matches.find(x => x.id === mid), { vote_closed: false, vote_until: new Date(Date.now() + 24 * 36e5).toISOString() }); },
     async addPlayer(p) { D.players.push({ id: id('p'), user_id: null, active: true, ...p }); },
     async addStat(e) { D.stats.push({ id: id('s'), created_by: uid, created_at: new Date().toISOString(), ...e }); },
     async deleteStat(sid) { D.stats = D.stats.filter(s => s.id !== sid); },

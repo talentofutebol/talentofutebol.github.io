@@ -1,12 +1,12 @@
 // Talento Futebol — app (telas, ações e renderização).
 // Mapa do arquivo: ícones → tema → estado e auxiliares → rotas → moldura (topo, menu, barra) →
 // ranking → campo e cartinhas → telas (V.*) → formulários → Diretoria → perfil → entrar → render → ações (A.*) → eventos → início.
-import { liveApi, demoApi } from './api.js?v=25';
-import { MASCOT } from './mascot.js?v=25';
+import { liveApi, demoApi } from './api.js?v=26';
+import { MASCOT } from './mascot.js?v=26';
 import {
   POS, POSAB, SLOT_AB, SLOT_NAME, TEAM, ROLE, DEF_RULES, RULE_NAMES, RANKS, HALL, esc, today, fdate, fmonth, hhmm, first, okPhoto,
   rulesFor, slotsOf, grid, played, matchStats, compute, order, winners, photoFromFile
-} from './logic.js?v=25';
+} from './logic.js?v=26';
 
 /* ---------- ícones (traço único, estilo Lucide) ---------- */
 const P = {
@@ -75,6 +75,7 @@ async function reload() {
     const D = await Promise.race([S.api.load(false), new Promise((_, no) => setTimeout(() => no(new Error('tempo')), 15000))]);
     S.D = D;
     if (isAdmin()) S.D.log = (await S.api.load(true)).log;
+    closeDueVotes();
     S.loadErr = '';
   } catch (e) {
     console.error(e);
@@ -235,6 +236,52 @@ function matchSummary(m) {
   return `<div class="msum"><div><b class="num">${fdate(m.date)}</b><span>${hhmm(m.time)} · Fut 7</span></div><div class="msum-n"><span><b class="num">${conf}</b>confirmados</span><span><b class="num">${free}</b>vagas livres</span></div></div>`;
 }
 
+/* ---------- votação do craque (MVP) ---------- */
+const votesOf = mid => (S.D.votes || []).filter(v => v.match_id === mid);
+const voteOpen = m => m.status === 'encerrada' && !m.vote_closed && !!m.vote_until && new Date(m.vote_until) > new Date();
+const voteDue = m => m.status === 'encerrada' && !m.vote_closed && !!m.vote_until && new Date(m.vote_until) <= new Date();
+const tally = mid => { const c = {}; votesOf(mid).forEach(v => { c[v.player_id] = (c[v.player_id] || 0) + 1; }); return Object.entries(c).sort((a, b) => b[1] - a[1]); };
+const inSeason = mid => (S.D.matches.find(m => m.id === mid) || { date: '' }).date.startsWith(season());
+const mvpVotes = pid => (S.D.votes || []).filter(v => v.player_id === pid && inSeason(v.match_id) && (S.D.matches.find(m => m.id === v.match_id) || {}).vote_closed).length;
+const mvpWins = pid => S.D.matches.filter(m => m.vote_closed && m.mvp === pid && m.date.startsWith(season()) && votesOf(m.id).length).length;
+function closeDueVotes() {
+  if (S.closingVotes || !S.D || !S.api.closeVote) return;
+  const due = S.D.matches.filter(voteDue); if (!due.length) return;
+  S.closingVotes = true;
+  Promise.all(due.map(m => S.api.closeVote(m.id).catch(() => {}))).then(() => { S.closingVotes = false; reload(); });
+}
+function timeLeft(iso) {
+  const ms = new Date(iso) - Date.now(); if (ms <= 0) return 'encerrando';
+  const h = Math.floor(ms / 36e5), mi = Math.floor(ms % 36e5 / 6e4);
+  return h ? `${h}h ${mi}min` : `${mi}min`;
+}
+function votePanel(m) {
+  if (m.status !== 'encerrada') return '';
+  const me = myPlayer(), mine = votesOf(m.id).find(v => v.voter_user === S.uid), adm = isAdmin();
+  if (voteOpen(m)) {
+    const cand = slotsOf(S.D, m.id).filter(s => played(s) && (!me || s.player_id !== me.id)).map(s => ({ s, p: player(s.player_id) })).sort((a, b) => a.p.full_name.localeCompare(b.p.full_name, 'pt-BR'));
+    const sel = S.ui.vote && S.ui.vote.m === m.id ? S.ui.vote.p : null;
+    const close = adm ? `<button class="btn ghost sm" data-act="closevote" data-id="${esc(m.id)}">Encerrar votação agora</button>` : '';
+    if (mine) return `<section class="panel vote done">${panelHead('crown', 'Craque da partida')}<div class="vote-mine">${avatar(player(mine.player_id))}<span class="grow"><small class="muted">Seu voto</small><b>${esc(player(mine.player_id).full_name)}</b></span>${ic('check', 'ok')}</div>
+      <p class="muted small"><span class="live"><i></i>Resultado em ${timeLeft(m.vote_until)}</span></p>${close}</section>`;
+    if (!canPlay()) return '';
+    return `<section class="panel vote">${panelHead('crown', 'Vote no craque da partida', `<span class="live"><i></i>${timeLeft(m.vote_until)}</span>`)}
+      <p class="muted small">Um voto por pessoa. Não vale votar em si mesmo.</p>
+      <div class="vote-grid" role="radiogroup" aria-label="Jogadores">${cand.map(({ s, p }) => `<button class="vote-opt ${s.team}" role="radio" aria-checked="${sel === p.id}" data-act="votepick" data-id="${esc(m.id)}" data-p="${esc(p.id)}">${avatar(p)}<span>${esc(p.nickname || first(p.full_name))}</span></button>`).join('')}</div>
+      <button class="btn primary block" data-act="vote" data-id="${esc(m.id)}" ${sel ? '' : 'disabled'}>${sel ? `Votar em ${esc(first(player(sel).full_name))}` : 'Escolha um jogador'}</button>${close}</section>`;
+  }
+  const t = tally(m.id), total = votesOf(m.id).length;
+  if (m.vote_closed && total) {
+    const top = t[0][1], tie = t.filter(x => x[1] === top).length > 1, w = !tie && player(t[0][0]);
+    return `<section class="panel vote result">${panelHead('crown', 'Craque da galera', `<small class="muted">${total} voto${total === 1 ? '' : 's'}</small>`)}
+      ${w ? `<a class="vote-win" href="#jogador-${esc(w.id)}" data-go="jogador-${esc(w.id)}">${avatar(w, 'lg')}<span class="grow"><b>${esc(w.full_name)}</b><small>${top} voto${top === 1 ? '' : 's'}${mine && mine.player_id === w.id ? ' · você votou nele' : ''}</small></span>${ic('crown')}</a>`
+        : `<p class="muted">Empate em ${top} voto${top === 1 ? '' : 's'}. ${m.mvp ? `Craque escolhido pela Diretoria: <b>${esc(player(m.mvp).full_name)}</b>.` : 'A Diretoria escolhe o craque no resultado da partida.'}</p>`}
+      <div class="vote-bars">${t.slice(0, 5).map(([pid, n]) => `<div class="vote-bar"><span>${esc(player(pid).full_name)}</span><i style="--p:${Math.round(n / top * 100)}%"></i><b class="num">${n}</b></div>`).join('')}</div></section>`;
+  }
+  if (adm && m.vote_closed && !total) return `<section class="panel vote">${panelHead('crown', 'Votação do craque')}<p class="muted small">Esta partida não teve votação.</p><button class="btn sm" data-act="reopenvote" data-id="${esc(m.id)}">Abrir votação por 24 horas</button></section>`;
+  return '';
+}
+
 /* ---------- telas ---------- */
 function countdown(m) {
   const ms = new Date(m.date + 'T' + hhmm(m.time) + ':00') - Date.now();
@@ -265,10 +312,11 @@ V.inicio = () => {
   let R = '';
   if (last) {
     const st = matchStats(S.D, last.id), top = k => Object.entries(st).filter(([, s]) => s[k] > 0).sort((a, b) => b[1][k] - a[1][k])[0], g = top('g'), a = top('a');
-    const hl = [last.mvp && [ic('crown'), `Craque: <b>${esc(player(last.mvp).full_name)}</b>`], g && [ic('ball'), `Mais gols: <b>${esc(player(g[0]).full_name)}</b> (${g[1].g})`], a && [ic('assist'), `Mais assistências: <b>${esc(player(a[0]).full_name)}</b> (${a[1].a})`]].filter(Boolean);
+    const hl = [voteOpen(last) ? [ic('crown'), 'Craque: <b>em votação</b>'] : last.mvp && [ic('crown'), `Craque: <b>${esc(player(last.mvp).full_name)}</b>`], g && [ic('ball'), `Mais gols: <b>${esc(player(g[0]).full_name)}</b> (${g[1].g})`], a && [ic('assist'), `Mais assistências: <b>${esc(player(a[0]).full_name)}</b> (${a[1].a})`]].filter(Boolean);
     R += `<section class="panel">${panelHead('flag', 'Último resultado', `<button class="link" data-go="partida-${esc(last.id)}">Detalhes</button>`)}<p class="muted small">${fdate(last.date)}</p>
       <div class="score"><span class="team azul">Azul</span><b class="num">${last.score_azul} × ${last.score_vermelho}</b><span class="team vermelho">Vermelho</span></div>
       ${hl.length ? `<div class="list">${hl.map(([i, t]) => `<div class="item">${i}<span>${t}</span></div>`).join('')}</div>` : ''}</section>`;
+    R += votePanel(last);
   }
   R += `<section class="panel">${panelHead('bars', 'Ranking geral', '<button class="link" data-go="ranking">Ver tudo</button>')}${rankList('pts', 5)}</section>
     <div class="tiles"><a class="tile" href="#estatisticas" data-go="estatisticas">${ic('chart')}<span><b>Estatísticas</b><br><span>Gráficos e artilharia</span></span></a><a class="tile" href="#hall" data-go="hall">${ic('trophy')}<span><b>Hall da Family</b><br><span>Os donos do mês</span></span></a></div>`;
@@ -291,7 +339,8 @@ V.partida = id => {
   let h = `<button class="btn ghost" data-go="jogos">${ic('back')}Jogos</button>${head(fdate(m.date) + ' · ' + hhmm(m.time), m.status === 'encerrada' ? 'Partida encerrada' : 'Partida agendada')}`;
   if (m.status === 'encerrada') {
     const st = matchStats(S.D, m.id), g = grid(S.D, m.id);
-    h += `<section class="panel"><div class="score"><span class="team azul">Azul</span><b class="num">${m.score_azul} × ${m.score_vermelho}</b><span class="team vermelho">Vermelho</span></div><p class="muted" style="text-align:center">${m.score_azul === m.score_vermelho ? 'Empate' : 'Vitória do ' + (m.score_azul > m.score_vermelho ? 'Azul' : 'Vermelho')}${m.mvp ? ` · Craque: <b>${esc(player(m.mvp).full_name)}</b>` : ''}</p></section>`;
+    h += `<section class="panel"><div class="score"><span class="team azul">Azul</span><b class="num">${m.score_azul} × ${m.score_vermelho}</b><span class="team vermelho">Vermelho</span></div><p class="muted" style="text-align:center">${m.score_azul === m.score_vermelho ? 'Empate' : 'Vitória do ' + (m.score_azul > m.score_vermelho ? 'Azul' : 'Vermelho')}${voteOpen(m) ? ' · Craque: <b>em votação</b>' : m.mvp ? ` · Craque: <b>${esc(player(m.mvp).full_name)}</b>` : ''}</p></section>`;
+    h += votePanel(m);
     h += ['azul', 'vermelho'].map(t => `<section class="team-block ${t}"><h3>${TEAM[t]}</h3><div class="list">${g[t].filter(s => s && played(s)).map(s => {
       const x = st[s.player_id] || { g: 0, a: 0, d: 0 }, p = player(s.player_id);
       return `<a class="item" href="#jogador-${esc(p.id)}" data-go="jogador-${esc(p.id)}">${avatar(p)}<span class="grow"><b>${esc(p.full_name)}</b><br><small class="muted">${s.slot === 0 ? 'Goleiro · ' : ''}${x.g} gol${x.g === 1 ? '' : 's'} · ${x.a} assist.${s.slot === 0 ? ` · ${x.d} defesas` : ''}</small></span>${m.mvp === p.id ? '<span class="badge gold">Craque</span>' : ''}</a>`;
@@ -319,7 +368,7 @@ function resultForm(m) {
     <div class="two"><label class="field"><span class="t-azul">Gols do Azul</span><input id="r_azul" type="number" min="0" inputmode="numeric" value="${m.score_azul ?? 0}"></label><label class="field"><span class="t-vermelho">Gols do Vermelho</span><input id="r_vermelho" type="number" min="0" inputmode="numeric" value="${m.score_vermelho ?? 0}"></label></div>
     ${['azul', 'vermelho'].map(t => `<div class="team-block ${t}"><h3>${TEAM[t]}</h3><div>${rows(t) || '<p class="muted" style="padding:8px 0">Ninguém nesta equipe.</p>'}</div></div>`).join('')}
     ${aux.length ? `<p class="muted small">Lançamentos de auxiliares nesta partida (somados à parte): ${aux.map(e => `${esc(player(e.player_id).full_name)} +${e.goals}G +${e.assists}A`).join(' · ')}</p>` : ''}
-    <label class="field"><span>Craque da partida</span><select id="r_mvp"><option value="">Não definido</option>${people.map(p => `<option value="${esc(p.id)}" ${m.mvp === p.id ? 'selected' : ''}>${esc(p.full_name)}</option>`).join('')}</select></label>
+    <label class="field"><span>Craque da partida <small class="muted">(a votação da galera define o craque; esta escolha vale no empate ou sem votos)</small></span><select id="r_mvp"><option value="">Não definido</option>${people.map(p => `<option value="${esc(p.id)}" ${m.mvp === p.id ? 'selected' : ''}>${esc(p.full_name)}</option>`).join('')}</select></label>
     <div class="two"><button class="btn" data-act="closeform">Cancelar</button><button class="btn primary" data-act="saveresult" data-id="${esc(m.id)}">Salvar e encerrar</button></div></section>`;
 }
 V.ranking = () => `${head('Ranking', 'Atualizado a cada partida encerrada.', seasonSel())}
@@ -371,7 +420,7 @@ function chartLine(h) {
   return `<svg class="chart" viewBox="0 0 340 135" role="img" aria-label="Pontos acumulados, ${v[v.length - 1]} no total">${[lo, hi].map(n => `<line x1="34" x2="324" y1="${Y(n)}" y2="${Y(n)}" stroke="var(--line)"/><text x="28" y="${Y(n) + 4}" text-anchor="end" font-size="11" fill="var(--muted)">${n}</text>`).join('')}<polyline fill="none" stroke="var(--text)" stroke-width="2.5" stroke-linejoin="round" points="${v.map((n, i) => X(i) + ',' + Y(n)).join(' ')}"/><circle cx="${X(v.length - 1)}" cy="${Y(v[v.length - 1])}" r="5" fill="var(--amarelo)" stroke="var(--text)" stroke-width="2"/>${[0, h.length - 1].map(i => `<text x="${X(i)}" y="130" font-size="11" fill="var(--muted)" text-anchor="${i ? 'end' : 'start'}">${h[i].date.slice(8)}/${h[i].date.slice(5, 7)}</text>`).join('')}</svg>`;
 }
 function statsGrid(p, t) {
-  const st = [['Jogos', t.j], ['Vitórias', t.v], ['Empates', t.e], ['Derrotas', t.d], ['Gols', t.g], ['Assist.', t.a], ['Aproveit.', t.apr + '%'], ['Craque', t.cr], ['Presença', t.pres + '%'], ['Faltas', t.faltas], ...(p.position === 'Goleiro' || t.gk ? [['Defesas', t.def], ['Sem sofrer', t.sg]] : [])];
+  const st = [['Jogos', t.j], ['Vitórias', t.v], ['Empates', t.e], ['Derrotas', t.d], ['Gols', t.g], ['Assist.', t.a], ['Aproveit.', t.apr + '%'], ['Craque', t.cr], ['MVP da galera', mvpWins(p.id)], ['Votos de MVP', mvpVotes(p.id)], ['Presença', t.pres + '%'], ['Faltas', t.faltas], ...(p.position === 'Goleiro' || t.gk ? [['Defesas', t.def], ['Sem sofrer', t.sg]] : [])];
   return `<div class="four">${st.map(([n, v]) => `<div class="stat"><b class="num">${v}</b><span>${n}</span></div>`).join('')}</div>`;
 }
 function recent(pid) {
@@ -572,6 +621,15 @@ const A = {
   },
   newmatch() { if (S.route !== 'diretoria') go('diretoria'); S.ui.dtab = 'partidas'; S.ui.form = 'match-x'; render(); },
   menuclose() { S.ui.menu = null; render(); },
+  votepick(b) { S.ui.vote = { m: b.dataset.id, p: b.dataset.p }; render(); },
+  async vote(b) {
+    const v = S.ui.vote; if (!v || v.m !== b.dataset.id) return toast('Escolha um jogador.');
+    S.ui.vote = null;
+    try { await S.api.vote(v.m, v.p); await reload(); toast(`Voto registrado em ${first(player(v.p).full_name)}.`); }
+    catch (e) { console.error(e); await reload(); toast(e && e.code === '23505' ? 'Você já votou nesta partida.' : 'Não deu para votar: a votação pode ter encerrado.'); }
+  },
+  async closevote(b) { if (S.ui.form !== 'cv-' + b.dataset.id) { S.ui.form = 'cv-' + b.dataset.id; return toast('Toque de novo para encerrar a votação.'); } S.ui.form = null; await run(() => S.api.closeVote(b.dataset.id), 'Votação encerrada.'); },
+  async reopenvote(b) { await run(() => S.api.reopenVote(b.dataset.id), 'Votação aberta por 24 horas.'); },
   cardmenu(b) {
     const k = { m: b.dataset.id, sp: b.dataset.sp };
     S.ui.menu = S.ui.menu && S.ui.menu.m === k.m && S.ui.menu.sp === k.sp ? null : k;
