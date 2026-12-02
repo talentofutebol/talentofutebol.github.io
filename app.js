@@ -1,15 +1,16 @@
 // Talento Futebol — app (telas, ações e renderização).
 // Mapa do arquivo: ícones → tema → estado e auxiliares → rotas → moldura (topo, menu, barra) →
 // ranking → campo e cartinhas → telas (V.*) → formulários → Diretoria → perfil → entrar → render → ações (A.*) → eventos → início.
-import { liveApi, demoApi } from './api.js?v=33';
-import { MASCOT } from './mascot.js?v=33';
+import { liveApi, demoApi } from './api.js?v=34';
+import { MASCOT } from './mascot.js?v=34';
 import {
   POS, POSAB, TEAM, ROLE, DEF_RULES, RULE_NAMES, GK_WEIGHTS, GK_MIN, RANKS, HALL, esc, today, fdate, fmonth, hhmm, first, okPhoto,
-  rulesFor, slotsOf, grid, benchOf, fieldOf, MODES, modeOf, played, matchStats, compute, order, winners, photoFromFile
-} from './logic.js?v=33';
+  rulesFor, slotsOf, grid, benchOf, fieldOf, MODES, modeOf, strength, drawTeams, played, matchStats, compute, order, winners, photoFromFile
+} from './logic.js?v=34';
 
 /* ---------- ícones (traço único, estilo Lucide) ---------- */
 const P = {
+  shuffle: '<path d="M3 7h3.5c2 0 3.2 1 4.3 2.8l2.4 4.4c1.1 1.8 2.3 2.8 4.3 2.8H21M18 14l3 3-3 3M3 17h3.5c1.4 0 2.4-.5 3.2-1.4M14.3 8.4c.8-.9 1.8-1.4 3.2-1.4H21M18 4l3 3-3 3"/>',
   menu: '<path d="M4 6h16M4 12h16M4 18h16"/>', x: '<path d="M18 6 6 18M6 6l12 12"/>', home: '<path d="M3 11l9-8 9 8v10h-6v-6H9v6H3z"/>',
   cal: '<rect x="4" y="5" width="16" height="16" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/>', bars: '<path d="M4 20V11M10 20V4M16 20v-6M22 20H2"/>',
   chart: '<path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/>', users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.3-5.5 6.5-5.5s5.9 1.9 6.5 5.5M16 4.5a3.5 3.5 0 0 1 0 7M18.5 14.6c1.8.8 2.9 2.7 3.1 5.4"/>',
@@ -214,7 +215,7 @@ function pitch(m) {
     ${idx.map(i => put('vermelho', i)).join('')}${idx.map(i => put('azul', i)).join('')}
     </div>
     ${dugout(m, T, 'azul')}
-  </div>${m.status === 'agendada' ? '<p class="muted small bench-note">Quem confirma primeiro começa jogando. A escalação é livre: dá para trocar e substituir a qualquer momento.</p>' : ''}${cardMenu(m)}${benchMenu(m)}</section>`;
+  </div>${m.status === 'agendada' ? balanceBar(m) : ''}${m.status === 'agendada' ? '<p class="muted small bench-note">Quem confirma primeiro começa jogando. A escalação é livre: dá para trocar e substituir a qualquer momento.</p>' : ''}${cardMenu(m)}${benchMenu(m)}</section>`;
 }
 function cardMenu(m) {
   if (!isAdmin() || !S.ui.menu || S.ui.menu.m !== m.id || m.status !== 'agendada') return '';
@@ -234,6 +235,29 @@ function cardMenu(m) {
     <div class="wrap"><button class="btn primary sm" data-act="admplace" data-id="${esc(m.id)}" data-c="1">Colocar com presença confirmada</button><button class="btn sm" data-act="admplace" data-id="${esc(m.id)}" data-c="0">Colocar sem confirmar</button>${me && (!p || me.id !== p.id) ? `<button class="btn ghost sm" data-act="takespot" data-id="${esc(m.id)}">Colocar eu aqui</button>` : ''}</div>` : '';
   return `<div class="pop-scrim" data-act="menuclose" aria-hidden="true"></div><div class="sheet-inline pop" role="dialog" aria-modal="true" aria-label="Opções da vaga">${head}${cur}${subs}${put}</div>`;
 }
+/* ---------- Sortear Times ---------- */
+// força estimada de cada time com a escalação atual (só confirmados; reservas contam no lado do banco)
+function teamPower(m) {
+  const T = compute(S.D, () => true), all = benchOf(S.D, m.id), tot = { azul: 0, vermelho: 0 }, cnt = { azul: 0, vermelho: 0 }, R = [];
+  slotsOf(S.D, m.id).filter(s => s.confirmed).forEach(s => { const r = strength(T, s.player_id, player(s.player_id).position); if (r != null) R.push(r); });
+  R.sort((a, b) => a - b);
+  const med = R.length ? R[Math.floor(R.length / 2)] : 4;
+  slotsOf(S.D, m.id).filter(s => s.confirmed).forEach(s => {
+    const side = s.team === 'banco' ? benchSide(s, all.indexOf(s)) : s.team, r = strength(T, s.player_id, player(s.player_id).position);
+    tot[side] += r ?? med; cnt[side]++;
+  });
+  return { azul: Math.round(tot.azul * 10) / 10, vermelho: Math.round(tot.vermelho * 10) / 10, cnt };
+}
+function balanceBar(m) {
+  const conf = slotsOf(S.D, m.id).filter(s => s.confirmed).length;
+  if (conf < 2) return isAdmin() ? `<div class="draw-box"><button class="btn sm" disabled>${ic('shuffle')}Sortear Times</button><small class="muted">Precisa de pelo menos 2 confirmados.</small></div>` : '';
+  const P = teamPower(m), sum = P.azul + P.vermelho || 1, pa = Math.round(P.azul / sum * 100), d = Math.abs(P.azul - P.vermelho);
+  const verdict = d <= sum * .04 ? 'Times equilibrados' : d <= sum * .1 ? 'Pequena diferença' : 'Times desequilibrados';
+  return `<div class="draw-box"><div class="power"><span class="t-vermelho"><b class="num">${fmtN(P.vermelho)}</b>Vermelho</span><div class="power-bar" role="img" aria-label="Força estimada: Vermelho ${fmtN(P.vermelho)}, Azul ${fmtN(P.azul)}"><i class="v" style="width:${100 - pa}%"></i><i class="a" style="width:${pa}%"></i></div><span class="t-azul"><b class="num">${fmtN(P.azul)}</b>Azul</span></div>
+    <small class="muted">Força estimada dos confirmados · ${verdict}${S.ui.lastDraw === m.id ? ' · sorteio novo' : ''}</small>
+    ${isAdmin() ? `<button class="btn primary sm draw-btn" data-act="draw" data-id="${esc(m.id)}">${ic('shuffle')}${S.ui.lastDraw === m.id ? 'Sortear de novo' : 'Sortear Times'}</button>` : ''}</div>`;
+}
+
 /* ---------- bancos de reservas (um por time, desenhados na lateral do campo) ---------- */
 function dugout(m, T, side) {
   const all = benchOf(S.D, m.id), b = all.filter((s, i) => benchSide(s, i) === side), adm = isAdmin() && m.status === 'agendada', me = myPlayer();
@@ -449,6 +473,12 @@ V.regras = () => {
       <p><b>Atacante</b>: 2 gols, 1 assistência e MVP<br><span class="num">2 × ${pt(R.gol)} + 1 × ${pt(R.ass)} + ${pt(R.craque)} = <b>${pt(2 * R.gol + R.ass + R.craque)} pts</b></span></p>
       <p><b>Goleiro</b>: 1 pênalti defendido e 1 assistência<br><span class="num">${pt(R.pen)} + ${pt(R.ass)} = <b>${pt(R.pen + R.ass)} pts</b></span></p>
       <p class="muted small">Goleiro é quem jogou na vaga GOL da partida. A pontuação de goleiro e de linha é a mesma; só o goleiro soma pênaltis defendidos.</p></section>
+    <section class="panel">${panelHead('shuffle', 'Sortear Times')}<ul class="rules">
+      <li>Só entram jogadores com presença confirmada, e nenhum fica de fora: quem não cabe no campo vai para o banco do time.</li>
+      <li>Força de cada jogador = 2 + 2 × pontos por jogo + 1,5 × votos de MVP por jogo + participação (até +1 com 10 jogos). Goleiro soma o índice de goleiro. Quem ainda não jogou recebe a força do meio do grupo.</li>
+      <li>Os dois goleiros vão um para cada lado. Os outros são divididos por setor (defesa, meio e ataque), buscando a soma de forças mais parecida possível.</li>
+      <li>Entre as melhores combinações, uma é escolhida por sorteio: os times mudam a cada sorteio.</li>
+      <li>Depois do sorteio, a Diretoria pode mexer à vontade. As confirmações de presença não mudam.</li></ul></section>
     <section class="panel">${panelHead('crown', 'Votação do MVP')}<ul class="rules">
       <li>Abre sozinha por 24 horas quando a partida é encerrada.</li>
       <li>Cada pessoa tem um voto por partida e não pode votar em si mesma.</li>
@@ -796,6 +826,15 @@ const A = {
   async tobench(b) {
     S.ui.menu = S.ui.bmenu = null;
     await run(() => S.api.place(b.dataset.id, 'banco', 0, b.dataset.p, null, b.dataset.side || null), `${first(player(b.dataset.p).full_name)} foi para o banco${b.dataset.side ? ' do ' + TEAM[b.dataset.side] : ''}.`);
+  },
+  async draw(b) {
+    const mid = b.dataset.id, m = S.D.matches.find(x => x.id === mid), T = compute(S.D, () => true);
+    const conf = slotsOf(S.D, mid).filter(s => s.confirmed).sort((x, y) => String(x.confirmed_at || '9').localeCompare(String(y.confirmed_at || '9')));
+    if (conf.length < 2) return toast('Precisa de pelo menos 2 confirmados.');
+    const ps = conf.map((s, i) => { const p = player(s.player_id); return { id: p.id, pos: p.position, r: strength(T, p.id, p.position), order: i }; });
+    const d = drawTeams(ps, md(mid));
+    S.ui.menu = S.ui.bmenu = null; S.ui.lastDraw = mid;
+    await run(() => S.api.applyLineup(mid, d.lineup), `Times sorteados: Vermelho ${fmtN(d.total.vermelho)} × ${fmtN(d.total.azul)} Azul.`);
   },
   async benchjoin(b) {
     if (!myPlayer()) return toast('Seu cadastro de jogador não foi encontrado.');

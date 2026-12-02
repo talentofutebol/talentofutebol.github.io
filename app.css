@@ -1477,3 +1477,15 @@ main.enter .cols>div:last-child>* { animation-delay: .1s; }
 @media (hover:hover) { .sub-chip:hover { border-color: var(--amarelo); } }
 .res-row select { width: 100%; }
 .team-block.banco h3 { background: #2c2c2c; color: #fff; }
+
+/* sortear times */
+.draw-box { display: grid; gap: 8px; justify-items: center; margin-top: 12px; padding: 12px; border-radius: 16px; background: var(--surface-2); border: 1px solid var(--line); text-align: center; }
+.power { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; width: 100%; max-width: 520px; }
+.power span { display: grid; font-weight: 700; font-size: .78rem; line-height: 1.1; }
+.power span b { font: italic 800 1.5rem/1 var(--display); }
+.power-bar { display: flex; height: 12px; border-radius: 99px; overflow: hidden; background: var(--line); }
+.power-bar i { display: block; height: 100%; transition: width .6s var(--ease); }
+.power-bar i.v { background: #c81e30; } .power-bar i.a { background: var(--azul-ink); }
+.draw-btn { min-width: 180px; }
+.draw-btn .i { transition: transform .5s var(--ease); }
+@media (hover:hover) { .draw-btn:hover .i { transform: rotate(180deg); } }

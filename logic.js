@@ -181,3 +181,67 @@ export function photoFromFile(file) {
     img.src = u;
   });
 }
+
+/* ---------- Sortear Times: força de cada jogador e sorteio equilibrado ---------- */
+// Força (0 a ~10): média de pontos por jogo (gols, assistências, MVP, pênaltis) + votos de MVP por jogo
+// + um pouco pela participação. Quem ainda não jogou recebe a força mediana do grupo.
+export function strength(T, id, pos) {
+  const t = T[id];
+  if (!t || !t.j) return null;
+  const ppg = t.pts / t.j, votes = t.mv / t.j, part = Math.min(t.j, 10) / 10;
+  let r = 2 + ppg * 2 + votes * 1.5 + part;
+  if (pos === 'Goleiro' || t.gk >= t.j / 2) r += t.gki != null ? t.gki / 25 : t.gsavg != null ? Math.max(0, 3 - t.gsavg / 2) : 0;
+  return Math.round(r * 10) / 10;
+}
+const GROUP = { Goleiro: 'gk', Zagueiro: 'def', Lateral: 'def', 'Meio-campo': 'mid', Atacante: 'atk' };
+const SLOT_GROUP = { GOL: 'gk', ZAG: 'def', LAT: 'def', FIX: 'def', VOL: 'mid', MEI: 'mid', ALA: 'mid', ATA: 'atk', PNT: 'atk', PIV: 'atk' };
+// players: [{ id, pos, r, order }]  (order = ordem de confirmação). Retorna { lineup, total: {azul, vermelho} }.
+export function drawTeams(players, mode, rnd = Math.random) {
+  const n = mode.n, list = players.map(p => ({ ...p }));
+  const known = list.filter(p => p.r != null).map(p => p.r).sort((a, b) => a - b);
+  const med = known.length ? known[Math.floor(known.length / 2)] : 4;
+  list.forEach(p => { if (p.r == null) p.r = med; p.g = GROUP[p.pos] || 'mid'; });
+  const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  // goleiros: os dois melhores goleiros de ofício (com sorte entre parecidos), um para cada lado
+  const gks = shuffle(list.filter(p => p.g === 'gk')).sort((a, b) => (b.r + rnd()) - (a.r + rnd())).slice(0, 2);
+  const rest = list.filter(p => !gks.includes(p));
+  const size = { azul: Math.ceil(list.length / 2), vermelho: Math.floor(list.length / 2) };
+  let best = [];
+  for (let it = 0; it < 300; it++) {
+    const A = [], V = [], sum = x => x.reduce((s, p) => s + p.r, 0);
+    const side = rnd() < .5;
+    if (gks[0]) (side ? A : V).push(gks[0]);
+    if (gks[1]) (side ? V : A).push(gks[1]);
+    // agrupa por posição e faz "par ou ímpar" com ruído, para os times ficarem parecidos em cada setor
+    const order = ['def', 'mid', 'atk', 'gk'].flatMap(g => rest.filter(p => p.g === g).map(p => ({ p, k: p.r * (.8 + rnd() * .4) })).sort((a, b) => b.k - a.k).map(x => x.p));
+    order.forEach(p => {
+      const a = A.length < size.azul, v = V.length < size.vermelho;
+      (a && (!v || sum(A) <= sum(V) + (rnd() - .5)) ? A : V).push(p);
+    });
+    // ajuste fino: troca jogadores do mesmo setor se diminuir a diferença
+    for (let pass = 0; pass < 3; pass++) for (const a of [...A]) for (const v of [...V]) {
+      if (a.g !== v.g || gks.includes(a) || gks.includes(v) || !A.includes(a) || !V.includes(v)) continue;
+      const d0 = Math.abs(sum(A) - sum(V)), d1 = Math.abs(sum(A) - 2 * a.r + 2 * v.r - sum(V));
+      if (d1 + 1e-9 < d0) { A[A.indexOf(a)] = v; V[V.indexOf(v)] = a; }
+    }
+    best.push({ A: [...A], V: [...V], d: Math.abs(sum(A) - sum(V)) });
+  }
+  best.sort((x, y) => x.d - y.d);
+  const tol = best[0].d + 0.6, pool = best.filter(b => b.d <= tol), pick = pool[Math.floor(rnd() * Math.min(pool.length, 12))];
+  // monta a escalação: goleiro na vaga GOL; titulares por ordem de confirmação; vagas pelo setor; sobra vai para o banco do time
+  const lineup = [], total = {};
+  let bench = 0;
+  for (const [team, T] of [['azul', pick.A], ['vermelho', pick.V]]) {
+    total[team] = Math.round(T.reduce((s, p) => s + p.r, 0) * 10) / 10;
+    const gk = T.find(p => gks.includes(p)) || null, others = T.filter(p => p !== gk).sort((a, b) => a.order - b.order);
+    const starters = (gk ? [gk] : []).concat(others).slice(0, n), subs = others.filter(p => !starters.includes(p));
+    const free = [...Array(n).keys()], put = (p, s) => { free.splice(free.indexOf(s), 1); lineup.push({ player_id: p.id, team, slot: s, side: team }); };
+    if (gk) put(gk, 0);
+    for (const p of starters.filter(p => p !== gk)) {
+      const fit = free.filter(s => s !== 0 || !gk).find(s => SLOT_GROUP[mode.ab[s]] === p.g) ?? free.find(s => s !== 0) ?? free[0];
+      put(p, fit);
+    }
+    subs.forEach(p => lineup.push({ player_id: p.id, team: 'banco', slot: bench++, side: team }));
+  }
+  return { lineup, total, diff: Math.round(pick.d * 10) / 10 };
+}

@@ -54,6 +54,7 @@ export async function liveApi() {
     // diretoria
     async place(mid, team, slot, pid, conf, side) { ok(await sb.rpc('move_player', { mid, pid, t: team, s: slot, conf: conf ?? null, side: side || null })); },
     async setModality(mid, mode) { ok(await sb.rpc('set_modality', { mid, mode })); },
+    async applyLineup(mid, lineup) { ok(await sb.rpc('apply_lineup', { mid, lineup })); },
     async joinBench(mid) { ok(await sb.rpc('join_bench', { mid })); },
     async createMatch(date, time, modality) { ok(await sb.from('matches').insert({ date, time, modality: modality || 'fut7' })); },
     async deleteMatch(id) { ok(await sb.from('matches').delete().eq('id', id)); },
@@ -231,6 +232,13 @@ export function demoApi() {
       if (a) { Object.assign(a, { team, slot, played_for: team }); stamp(a, conf); }
       else D.slots.push({ match_id: mid, team, slot, player_id: pid, played_for: team, confirmed: !!conf, confirmed_at: conf ? now : null, attended: null });
       if (o) Object.assign(o, from || { team: 'banco', slot: nb(), played_for: o.team });
+    },
+    async applyLineup(mid, lineup) {
+      const rows = D.slots.filter(s => s.match_id === mid), inL = new Set(lineup.map(l => l.player_id));
+      rows.forEach((s, k) => Object.assign(s, { team: 'banco', slot: 600 + k }));
+      lineup.forEach(l => Object.assign(rows.find(s => s.player_id === l.player_id), { team: l.team, slot: l.slot, played_for: l.side || (l.team !== 'banco' ? l.team : undefined) }));
+      let k = Math.max(-1, ...rows.filter(s => s.team === 'banco' && s.slot < 600).map(s => s.slot)) + 1;
+      rows.filter(s => !inL.has(s.player_id)).forEach(s => { s.slot = k++; });
     },
     async setModality(mid, mode) {
       const n = { futsal: 5, fut7: 7, fut11: 11 }[mode], m = D.matches.find(x => x.id === mid);
