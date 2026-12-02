@@ -1,6 +1,6 @@
-import { liveApi, demoApi } from './api.js?v=6';
+import { liveApi, demoApi } from './api.js?v=7';
 import { POS, POSAB, SLOT_AB, SLOT_NAME, TEAM, ROLE, DEF_RULES, RULE_NAMES, RANKS, HALL, esc, today, fdate, fmonth, hhmm, first, okPhoto, nextWednesday,
-  rulesFor, slotsOf, grid, played, matchStats, compute, order, winners, photoFromFile } from './logic.js?v=6';
+  rulesFor, slotsOf, grid, played, matchStats, compute, order, winners, photoFromFile } from './logic.js?v=7';
 
 /* ---------- ícones (traço único, estilo Lucide) ---------- */
 const P = {
@@ -77,9 +77,8 @@ function frame(body) {
     ${S.api.demo ? `<button class="nav" data-act="exitdemo">${ic('out')}Sair da demonstração</button>` : `<button class="nav" data-act="signout">${ic('out')}Sair da conta</button>`}
     <p class="foot">${me ? esc(me.full_name) + '<br>' : ''}<span class="badge ${r === 'diretor' ? 'gold' : r === 'co_diretor' ? 'azul' : r === 'auxiliar' ? 'ok' : ''}">${ROLE[r]}</span><br>Toda quarta, 20h · Temporada ${esc(season())}</p>
   </nav>
-  <div class="deskbar"><button class="icon-btn" data-act="theme" aria-label="${isDark() ? 'Usar modo claro' : 'Usar modo noturno'}">${ic(isDark() ? 'sun' : 'moon')}</button>
-    <button class="me-pill" data-act="sheet" aria-label="Meu perfil" aria-haspopup="dialog"><span class="me-ph">${me && okPhoto(me.photo) ? `<img src="${me.photo}" alt="">` : me ? esc(me.full_name.slice(0, 2).toUpperCase()) : ic('person')}</span><span class="me-tx"><b>${me ? esc(me.nickname || first(me.full_name)) : 'Meu perfil'}</b><small>${ROLE[r]}</small></span>${ic('chev', 'chev')}</button></div>
-  <main id="main">${S.api.demo ? '<div class="note"><span>Demonstração com dados fictícios. Nada é salvo.</span><button class="btn sm" data-act="exitdemo">Sair</button></div>' : ''}${body}</main>
+  <main id="main"><div class="deskbar"><button class="icon-btn" data-act="theme" aria-label="${isDark() ? 'Usar modo claro' : 'Usar modo noturno'}">${ic(isDark() ? 'sun' : 'moon')}</button>
+    <button class="me-pill" data-act="sheet" aria-label="Meu perfil" aria-haspopup="dialog"><span class="me-ph">${me && okPhoto(me.photo) ? `<img src="${me.photo}" alt="">` : me ? esc(me.full_name.slice(0, 2).toUpperCase()) : ic('person')}</span><span class="me-tx"><b>${me ? esc(me.nickname || first(me.full_name)) : 'Meu perfil'}</b><small>${ROLE[r]}</small></span>${ic('chev', 'chev')}</button></div>${S.api.demo ? '<div class="note"><span>Demonstração com dados fictícios. Nada é salvo.</span><button class="btn sm" data-act="exitdemo">Sair</button></div>' : ''}${body}</main>
   <nav class="tabbar" aria-label="Navegação principal">${NAV.map(link).join('')}</nav>
   ${S.ui.sheet ? sheet() : ''}`;
 }
