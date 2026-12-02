@@ -1,12 +1,12 @@
 // Talento Futebol — app (telas, ações e renderização).
 // Mapa do arquivo: ícones → tema → estado e auxiliares → rotas → moldura (topo, menu, barra) →
 // ranking → campo e cartinhas → telas (V.*) → formulários → Diretoria → perfil → entrar → render → ações (A.*) → eventos → início.
-import { liveApi, demoApi } from './api.js?v=24';
-import { MASCOT } from './mascot.js?v=24';
+import { liveApi, demoApi } from './api.js?v=25';
+import { MASCOT } from './mascot.js?v=25';
 import {
   POS, POSAB, SLOT_AB, SLOT_NAME, TEAM, ROLE, DEF_RULES, RULE_NAMES, RANKS, HALL, esc, today, fdate, fmonth, hhmm, first, okPhoto,
   rulesFor, slotsOf, grid, played, matchStats, compute, order, winners, photoFromFile
-} from './logic.js?v=24';
+} from './logic.js?v=25';
 
 /* ---------- ícones (traço único, estilo Lucide) ---------- */
 const P = {
@@ -32,17 +32,9 @@ function setTheme(t) {
   document.documentElement.dataset.theme = t;
   const m = document.querySelector('meta[name=theme-color]');
   if (m) m.content = '#000000';
-  try {
-    localStorage.setItem('tema', t);
-  } catch { }
+  try { localStorage.setItem('tema', t); } catch {}
 }
-(() => {
-  let t = null;
-  try {
-    t = localStorage.getItem('tema');
-  } catch { }
-  setTheme(t || 'dark');
-})();
+(() => { let t = null; try { t = localStorage.getItem('tema'); } catch {} setTheme(t || 'dark'); })();
 
 /* ---------- estado ---------- */
 const S = { api: null, D: null, uid: null, route: 'inicio', ui: { rank: 'pts', statSort: 'pts', season: null, jm: null, menu: null, drawer: false, sheet: false, sheetEdit: false, form: null }, seen: new Set(), lastConf: {}, authMode: 'in' };
@@ -64,10 +56,7 @@ const season = () => S.ui.season || (seasons().includes(today().slice(0, 4)) ? t
 const table = (f = d => d.startsWith(season())) => compute(S.D, f);
 const sorted = () => [...S.D.matches].sort((a, b) => a.date.localeCompare(b.date));
 const upcoming = () => sorted().filter(m => m.status === 'agendada' && m.date >= today());
-const activeMatch = () => {
-  const u = upcoming();
-  return u.find(m => m.id === S.ui.jm) || u[0] || null;
-};
+const activeMatch = () => { const u = upcoming(); return u.find(m => m.id === S.ui.jm) || u[0] || null; };
 
 function avatar(p, cls = '') {
   return `<span class="av ${cls}">${okPhoto(p.photo) ? `<img src="${p.photo}" alt="">` : esc((p.full_name || '?').slice(0, 2).toUpperCase())}</span>`;
@@ -87,8 +76,7 @@ async function reload() {
     S.D = D;
     if (isAdmin()) S.D.log = (await S.api.load(true)).log;
     S.loadErr = '';
-  }
-  catch (e) {
+  } catch (e) {
     console.error(e);
     S.loadErr = 'Não foi possível carregar os dados. Confira a internet e recarregue a página.';
   }
@@ -102,18 +90,13 @@ function go(r) {
   S.ui.sheet = false;
   S.ui.menu = null;
   S.ui.form = null;
-  try {
-    history.replaceState(null, '', '#' + r);
-  } catch { }
+  try { history.replaceState(null, '', '#' + r); } catch {}
   render();
   scrollTo(0, 0);
 }
 addEventListener('hashchange', () => {
   const h = location.hash.slice(1);
-  if (h && h !== S.route) {
-    S.route = h;
-    render();
-  }
+  if (h && h !== S.route) { S.route = h; render(); }
 });
 
 /* ---------- moldura ---------- */
@@ -196,10 +179,7 @@ function pitch(m) {
   const n = team => g[team].filter(Boolean).length, c = team => g[team].filter(s => s && (m.status === 'encerrada' ? played(s) : s.confirmed)).length;
   const put = (team, slot) => {
     let [x, y] = CPOS[slot];
-    if (team === 'vermelho') {
-      x = 100 - x;
-      y = 100 - y;
-    }
+    if (team === 'vermelho') { x = 100 - x; y = 100 - y; }
     const row = g[team][slot], html = cardHTML(m, team, slot, row, T, row && prev && row.confirmed && !prev.has(row.player_id));
     return html ? `<div class="spot ${anim ? 'enter' : ''}" style="left:${x}%;top:${y}%;--d:${(slot * .05 + (team === 'vermelho' ? .03 : 0)).toFixed(2)}s;--from:${team === 'azul' ? '' : '-'}${Math.round(Math.abs(y - 50) * 2)}cqw">${html}</div>` : '';
   };
@@ -235,19 +215,16 @@ function rsvpBox(m) {
   if (!me || !canPlay()) {
     btn = `<button class="btn big block" disabled>Confirmar presença</button>`;
     hint = !me ? 'Seu cadastro de jogador não foi encontrado. Fale com a Diretoria.' : 'Seu acesso está suspenso. Fale com a Diretoria.';
-  }
-  else if (mine && mine.confirmed) {
+  } else if (mine && mine.confirmed) {
     s1 = s2 = 'done';
     btn = `<button class="btn big done block" data-act="confirm" data-id="${esc(m.id)}" data-v="0" aria-pressed="true">${ic('check')}Presença confirmada</button>`;
     hint = `<b>${spn(mine)}</b>. Para trocar, toque em outra vaga livre.`;
-  }
-  else if (mine) {
+  } else if (mine) {
     s1 = 'done';
     s2 = 'now';
     btn = `<div class="btnrow"><button class="btn" data-act="release" data-id="${esc(m.id)}" aria-label="Liberar vaga">${ic('x')}</button><button class="btn big primary grow" data-act="confirm" data-id="${esc(m.id)}" data-v="1">Confirmar presença</button></div>`;
     hint = `Vaga guardada: <b>${spn(mine)}</b>.`;
-  }
-  else {
+  } else {
     btn = `<button class="btn big block" disabled>Confirmar presença</button>`;
     hint = free ? 'Toque numa vaga <b>Livre</b> no campo.' : 'Todas as vagas estão ocupadas.';
   }
@@ -548,10 +525,7 @@ function authView(err = '') {
 function render() {
   if (!S.api) return;
   document.body.classList.toggle('is-auth', !S.uid || !S.D);
-  if (!S.uid) {
-    root().innerHTML = authView(S.authErr);
-    return;
-  }
+  if (!S.uid) { root().innerHTML = authView(S.authErr); return; }
   if (!S.D) {
     root().innerHTML = S.loadErr ? `<div class="auth"><div class="auth-box"><div class="auth-title"><div class="auth-mascot">${MASCOT}</div><h1>Talento <b>Futebol</b></h1><p>${esc(S.loadErr)}</p></div><button class="btn primary" onclick="location.reload()">Recarregar</button><button class="btn ghost" data-act="signout">Sair da conta</button></div></div>` : `<div class="loader" role="status"><div class="loader-mascot">${MASCOT}</div><p>Aquecendo o time…</p></div>`;
     return;
@@ -575,93 +549,35 @@ function render() {
 const val = s => ($(s) || {}).value;
 const int = s => Math.max(0, Math.round(+val(s) || 0));
 async function run(fn, msg) {
-  try {
-    await fn();
-    await reload();
-    if (msg) toast(msg);
-  } catch (e) {
-    console.error(e);
-    say(e);
-  }
+  try { await fn(); await reload(); if (msg) toast(msg); } catch (e) { console.error(e); say(e); }
 }
 const A = {
-  drawer() {
-    S.ui.drawer = !S.ui.drawer;
-    render();
-  },
-  theme() {
-    setTheme(isDark() ? 'light' : 'dark');
-    render();
-  },
-  sheet() {
-    S.ui.sheet = !S.ui.sheet;
-    S.ui.sheetEdit = false;
-    S.ui.drawer = false;
-    render();
-  },
-  sheetedit() {
-    S.ui.sheetEdit = !S.ui.sheetEdit;
-    render();
-  },
-  rank(b) {
-    S.ui.rank = b.dataset.id;
-    render();
-  },
-  ssort(b) {
-    S.ui.statSort = b.dataset.id;
-    render();
-  },
-  jm(b) {
-    S.ui.jm = b.dataset.id;
-    S.ui.menu = null;
-    render();
-  },
-  gojm(b) {
-    S.ui.jm = b.dataset.id;
-    go('jogos');
-  },
-  form(b) {
-    S.ui.form = S.ui.form === b.dataset.id ? null : b.dataset.id;
-    render();
-  },
-  closeform() {
-    S.ui.form = null;
-    render();
-  },
-  dtab(b) {
-    S.ui.dtab = b.dataset.id;
-    S.ui.form = null;
-    render();
-  },
+  drawer() { S.ui.drawer = !S.ui.drawer; render(); },
+  theme() { setTheme(isDark() ? 'light' : 'dark'); render(); },
+  sheet() { S.ui.sheet = !S.ui.sheet; S.ui.sheetEdit = false; S.ui.drawer = false; render(); },
+  sheetedit() { S.ui.sheetEdit = !S.ui.sheetEdit; render(); },
+  rank(b) { S.ui.rank = b.dataset.id; render(); },
+  ssort(b) { S.ui.statSort = b.dataset.id; render(); },
+  jm(b) { S.ui.jm = b.dataset.id; S.ui.menu = null; render(); },
+  gojm(b) { S.ui.jm = b.dataset.id; go('jogos'); },
+  form(b) { S.ui.form = S.ui.form === b.dataset.id ? null : b.dataset.id; render(); },
+  closeform() { S.ui.form = null; render(); },
+  dtab(b) { S.ui.dtab = b.dataset.id; S.ui.form = null; render(); },
   async invite() {
     const u = inviteURL();
     try {
       await navigator.clipboard.writeText(u);
       toast('Link copiado. Cole no grupo do WhatsApp.');
-    } catch {
-      prompt('Copie o link:', u);
-    }
+    } catch { prompt('Copie o link:', u); }
   },
-  newmatch() {
-    if (S.route !== 'diretoria') go('diretoria');
-    S.ui.dtab = 'partidas';
-    S.ui.form = 'match-x';
-    render();
-  },
-  menuclose() {
-    S.ui.menu = null;
-    render();
-  },
+  newmatch() { if (S.route !== 'diretoria') go('diretoria'); S.ui.dtab = 'partidas'; S.ui.form = 'match-x'; render(); },
+  menuclose() { S.ui.menu = null; render(); },
   cardmenu(b) {
     const k = { m: b.dataset.id, sp: b.dataset.sp };
     S.ui.menu = S.ui.menu && S.ui.menu.m === k.m && S.ui.menu.sp === k.sp ? null : k;
     render();
   },
-  authmode(b) {
-    S.authMode = b.dataset.id;
-    S.authErr = '';
-    render();
-  },
+  authmode(b) { S.authMode = b.dataset.id; S.authErr = ''; render(); },
   async pick(b) {
     const me = myPlayer();
     if (!me) return toast('Seu cadastro de jogador não foi encontrado.');
@@ -673,9 +589,7 @@ const A = {
     const me = myPlayer();
     await run(() => S.api.confirm(b.dataset.id, me.id, b.dataset.v === '1'), b.dataset.v === '1' ? 'Presença confirmada.' : 'Presença desmarcada.');
   },
-  async release(b) {
-    await run(() => S.api.release(b.dataset.id, myPlayer().id), 'Vaga liberada.');
-  },
+  async release(b) { await run(() => S.api.release(b.dataset.id, myPlayer().id), 'Vaga liberada.'); },
   async takespot(b) {
     const sp = S.ui.menu.sp, team = sp.replace(/\d/, ''), slot = +sp.slice(-1);
     S.ui.menu = null;
@@ -698,10 +612,7 @@ const A = {
     S.ui.menu = null;
     await run(() => S.api.release(b.dataset.id, b.dataset.p), 'Vaga liberada.');
   },
-  openresult(b) {
-    S.ui.form = 'result-' + b.dataset.id;
-    render();
-  },
+  openresult(b) { S.ui.form = 'result-' + b.dataset.id; render(); },
   async saveresult(b) {
     const mid = b.dataset.id, attendance = [], stats = [];
     document.querySelectorAll('[data-row]').forEach(r => {
@@ -740,9 +651,7 @@ const A = {
     if (name.length < 2) return toast('Digite o nome.');
     const f = $('#f_photo') && $('#f_photo').files[0];
     const data = { full_name: name, position: val('#f_pos') };
-    try {
-      if (f) data.photo = await photoFromFile(f);
-    } catch {
+    try { if (f) data.photo = await photoFromFile(f); } catch {
       return toast('Não consegui ler essa foto. Tente outra.');
     }
     S.ui.form = null;
@@ -765,10 +674,7 @@ const A = {
   },
   async savehall(b) {
     const picks = {};
-    HALL.forEach(([k]) => {
-      const v = val('#h_' + k);
-      if (v) picks[k] = v;
-    });
+    HALL.forEach(([k]) => { const v = val('#h_' + k); if (v) picks[k] = v; });
     S.ui.form = null;
     await run(() => S.api.saveHall(b.dataset.id, picks), 'Destaques salvos.');
   },
@@ -778,9 +684,7 @@ const A = {
     if (r.falta > 0) r.falta = -r.falta;
     await run(() => S.api.saveRules(+season(), r), 'Pontuação salva.');
   },
-  async delstat(b) {
-    await run(() => S.api.deleteStat(b.dataset.id), 'Lançamento removido.');
-  },
+  async delstat(b) { await run(() => S.api.deleteStat(b.dataset.id), 'Lançamento removido.'); },
   async saveaux() {
     const e = { match_id: val('#a_m'), player_id: val('#a_p'), source: 'auxiliar', goals: int('#a_g'), assists: int('#a_a'), saves: int('#a_d'), conceded: 0 };
     if (!e.goals && !e.assists && !e.saves) return toast('Informe pelo menos um número.');
@@ -794,20 +698,11 @@ const A = {
   async saveme() {
     const me = myPlayer(), f = $('#m_photo') && $('#m_photo').files[0], shirt = (val('#m_shirt') || '').replace(/\D/g, '').slice(0, 3);
     const data = { nickname: (val('#m_nick') || '').trim() || null, shirt: shirt === '' ? null : +shirt, foot: val('#m_foot') || null, pos2: val('#m_pos2') || null };
-    try {
-      if (f) data.photo = await photoFromFile(f);
-    } catch {
-      return toast('Não consegui ler essa foto.');
-    }
+    try { if (f) data.photo = await photoFromFile(f); } catch { return toast('Não consegui ler essa foto.'); }
     S.ui.sheetEdit = false;
     await run(() => S.api.updatePlayer(me.id, data), 'Dados salvos.');
   },
-  async signout() {
-    await S.api.signOut();
-    S.uid = null;
-    S.D = null;
-    render();
-  },
+  async signout() { await S.api.signOut(); S.uid = null; S.D = null; render(); },
   async demo() {
     S.api = demoApi();
     S.uid = 'demo-me';
@@ -816,10 +711,7 @@ const A = {
     go('jogos');
     toast('Demonstração: nada é salvo.');
   },
-  exitdemo() {
-    location.hash = '';
-    location.reload();
-  },
+  exitdemo() { location.hash = ''; location.reload(); },
 };
 document.addEventListener('pointermove', e => {
   const h = e.target.closest && e.target.closest('.auth-hero');
@@ -830,21 +722,13 @@ document.addEventListener('pointermove', e => {
 });
 document.addEventListener('click', async e => {
   const g = e.target.closest('[data-go]');
-  if (g) {
-    e.preventDefault();
-    return go(g.dataset.go);
-  }
+  if (g) { e.preventDefault(); return go(g.dataset.go); }
   const b = e.target.closest('[data-act]');
   if (!b || b.disabled || A.busy) return;
   if (b.tagName === 'A') e.preventDefault();
   A.busy = true;
   b.setAttribute('aria-busy', 'true');
-  try {
-    await A[b.dataset.act](b);
-  } finally {
-    A.busy = false;
-    b.removeAttribute('aria-busy');
-  }
+  try { await A[b.dataset.act](b); } finally { A.busy = false; b.removeAttribute('aria-busy'); }
 });
 document.addEventListener('change', async e => {
   const k = e.target.dataset.change;
@@ -855,15 +739,10 @@ document.addEventListener('change', async e => {
     try {
       const photo = await photoFromFile(f);
       await run(() => S.api.updatePlayer(me.id, { photo }), 'Foto atualizada.');
-    } catch {
-      toast('Não consegui ler essa foto. Tente outra.');
-    }
+    } catch { toast('Não consegui ler essa foto. Tente outra.'); }
     return;
   }
-  if (k === 'season') {
-    S.ui.season = e.target.value;
-    render();
-  }
+  if (k === 'season') { S.ui.season = e.target.value; render(); }
   if (k === 'auxmatch') {
     const ps = slotsOf(S.D, e.target.value).filter(played);
     $('#a_p').innerHTML = ps.map(s => `<option value="${esc(s.player_id)}">${esc(player(s.player_id).full_name)} (${TEAM[s.team]})</option>`).join('');
@@ -888,18 +767,14 @@ document.addEventListener('submit', async e => {
       const full_name = (val('#u_name') || '').trim();
       if (full_name.length < 2) throw new Error('Digite seu nome.');
       await S.api.signUp({ email, password, full_name, position: val('#u_pos') });
-    }
-    else await S.api.signIn(email, password);
+    } else await S.api.signIn(email, password);
     S.authErr = '';
     S.uid = await S.api.session();
     S.D = null;
     render();
     await reload();
     if (S.authMode === 'up') toast('Bem-vindo! Cadastro concluído.');
-  } catch (err) {
-    S.authErr = err.message || 'Não foi possível entrar.';
-    render();
-  }
+  } catch (err) { S.authErr = err.message || 'Não foi possível entrar.'; render(); }
 });
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && (S.ui.sheet || S.ui.drawer || S.ui.menu)) {
@@ -912,27 +787,15 @@ document.addEventListener('keydown', e => {
 /* ---------- início ---------- */
 (async function start() {
   S.route = location.hash.slice(1) || 'inicio';
-  if (new URLSearchParams(location.search).has('demo')) {
-    await A.demo();
-    return;
-  }
-  try {
-    S.api = await liveApi();
-  }
-  catch (e) {
+  if (new URLSearchParams(location.search).has('demo')) { await A.demo(); return; }
+  try { S.api = await liveApi(); } catch (e) {
     console.error(e);
     root().innerHTML = `<div class="auth"><div class="auth-box"><div class="auth-title"><div class="auth-mascot">${MASCOT}</div><h1>Talento <b>Futebol</b></h1><p>Não foi possível conectar. Confira a internet e recarregue a página.</p></div><button class="btn ghost" data-act="demo">${ic('play')}Ver demonstração</button></div></div>`;
     S.api = { demo: false };
     return;
   }
   S.uid = await S.api.session();
-  S.api.onAuth(uid => {
-    if (uid !== S.uid) {
-      S.uid = uid;
-      S.D = null;
-      uid ? reload() : render();
-    }
-  });
+  S.api.onAuth(uid => { if (uid !== S.uid) { S.uid = uid; S.D = null; uid ? reload() : render(); } });
   S.api.subscribe(() => S.uid && reload());
   render();
   if (S.uid) await reload();

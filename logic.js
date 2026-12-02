@@ -66,25 +66,12 @@ export function compute(D, filter = () => true) {
         t.def += x.d;
         let p = res === 'v' ? R.vit : res === 'e' ? R.emp : R.der;
         p += x.g * R.gol + x.a * R.ass + x.d * R.def;
-        if (s.slot === 0) {
-          t.gk++;
-          t.gs += other;
-          if (!other) {
-            t.sg++;
-            p += R.sg;
-          }
-        }
-        if (m.mvp === s.player_id) {
-          t.cr++;
-          p += R.craque;
-        }
+        if (s.slot === 0) { t.gk++; t.gs += other; if (!other) { t.sg++; p += R.sg; } }
+        if (m.mvp === s.player_id) { t.cr++; p += R.craque; }
         ev.push({ id: s.player_id, date: m.date, p });
       } else if (s.confirmed && s.attended === false) {
         const t = get(s.player_id);
-        if (s.absence_reason) t.just++; else {
-          t.faltas++;
-          ev.push({ id: s.player_id, date: m.date, p: R.falta });
-        }
+        if (s.absence_reason) t.just++; else { t.faltas++; ev.push({ id: s.player_id, date: m.date, p: R.falta }); }
       }
     }
   }

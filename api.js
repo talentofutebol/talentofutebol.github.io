@@ -3,15 +3,8 @@ import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
 
 const TABLES = ['players', 'user_roles', 'matches', 'match_slots', 'stat_entries', 'punishments', 'season_rules', 'hall_picks'];
 const KEYS = { players: 'players', user_roles: 'roles', matches: 'matches', match_slots: 'slots', stat_entries: 'stats', punishments: 'puns', season_rules: 'rules', hall_picks: 'hall' };
-const fail = (e) => {
-  const err = new Error(e?.message || 'erro');
-  err.code = e?.code;
-  throw err;
-};
-const ok = ({ data, error }) => {
-  if (error) fail(error);
-  return data;
-};
+const fail = (e) => { const err = new Error(e?.message || 'erro'); err.code = e?.code; throw err; };
+const ok = ({ data, error }) => { if (error) fail(error); return data; };
 
 export async function liveApi() {
   const { createClient } = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm');
@@ -19,17 +12,8 @@ export async function liveApi() {
   let uid = null;
   const api = {
     demo: false,
-    async session() {
-      const { data } = await sb.auth.getSession();
-      uid = data.session?.user?.id || null;
-      return uid;
-    },
-    onAuth(cb) {
-      sb.auth.onAuthStateChange((_e, s) => {
-        uid = s?.user?.id || null;
-        setTimeout(() => cb(uid), 0);
-      });
-    },
+    async session() { const { data } = await sb.auth.getSession(); uid = data.session?.user?.id || null; return uid; },
+    onAuth(cb) { sb.auth.onAuthStateChange((_e, s) => { uid = s?.user?.id || null; setTimeout(() => cb(uid), 0); }); },
     async signIn(email, password) {
       const { error } = await sb.auth.signInWithPassword({ email, password });
       if (error) fail({ message: /invalid/i.test(error.message) ? 'E-mail ou senha incorretos.' : error.message });
@@ -40,25 +24,18 @@ export async function liveApi() {
       if (!r.ok) fail({ message: j.error || 'Não foi possível criar a conta agora.' });
       await api.signIn(email, password);
     },
-    async signOut() {
-      await sb.auth.signOut();
-    },
+    async signOut() { await sb.auth.signOut(); },
     me: () => uid,
     async load(withLog) {
       const res = await Promise.all(TABLES.map(t => sb.from(t).select('*')));
       const D = {};
-      TABLES.forEach((t, i) => {
-        D[KEYS[t]] = ok(res[i]) || [];
-      });
+      TABLES.forEach((t, i) => { D[KEYS[t]] = ok(res[i]) || []; });
       D.log = withLog ? (ok(await sb.from('audit_log').select('*').order('at', { ascending: false }).limit(60)) || []) : [];
       return D;
     },
     subscribe(cb) {
       let t;
-      const ping = () => {
-        clearTimeout(t);
-        t = setTimeout(cb, 250);
-      };
+      const ping = () => { clearTimeout(t); t = setTimeout(cb, 250); };
       const ch = sb.channel('resenha');
       ['players', 'user_roles', 'matches', 'match_slots', 'stat_entries'].forEach(table => ch.on('postgres_changes', { event: '*', schema: 'public', table }, ping));
       ch.subscribe();
@@ -72,24 +49,16 @@ export async function liveApi() {
     async confirm(mid, pid, v) {
       ok(await sb.from('match_slots').update({ confirmed: v }).eq('match_id', mid).eq('player_id', pid));
     },
-    async release(mid, pid) {
-      ok(await sb.from('match_slots').delete().eq('match_id', mid).eq('player_id', pid));
-    },
-    async updatePlayer(id, f) {
-      ok(await sb.from('players').update(f).eq('id', id));
-    },
+    async release(mid, pid) { ok(await sb.from('match_slots').delete().eq('match_id', mid).eq('player_id', pid)); },
+    async updatePlayer(id, f) { ok(await sb.from('players').update(f).eq('id', id)); },
     // diretoria
     async place(mid, team, slot, pid) {
       ok(await sb.from('match_slots').delete().eq('match_id', mid).eq('team', team).eq('slot', slot));
       ok(await sb.from('match_slots').delete().eq('match_id', mid).eq('player_id', pid));
       ok(await sb.from('match_slots').insert({ match_id: mid, team, slot, player_id: pid }));
     },
-    async createMatch(date, time) {
-      ok(await sb.from('matches').insert({ date, time }));
-    },
-    async deleteMatch(id) {
-      ok(await sb.from('matches').delete().eq('id', id));
-    },
+    async createMatch(date, time) { ok(await sb.from('matches').insert({ date, time })); },
+    async deleteMatch(id) { ok(await sb.from('matches').delete().eq('id', id)); },
     async saveResult(mid, r) {
       ok(await sb.from('matches').update({ status: 'encerrada', score_azul: r.azul, score_vermelho: r.vermelho, mvp: r.mvp || null }).eq('id', mid));
       for (const a of r.attendance) ok(await sb.from('match_slots').update({ attended: a.attended, absence_reason: a.reason || null }).eq('match_id', mid).eq('player_id', a.player_id));
@@ -97,30 +66,16 @@ export async function liveApi() {
       const rows = r.stats.filter(s => s.goals || s.assists || s.saves || s.conceded).map(s => ({ match_id: mid, source: 'oficial', ...s }));
       if (rows.length) ok(await sb.from('stat_entries').insert(rows));
     },
-    async addPlayer(p) {
-      ok(await sb.from('players').insert(p));
-    },
-    async addStat(e) {
-      ok(await sb.from('stat_entries').insert(e));
-    },
-    async deleteStat(id) {
-      ok(await sb.from('stat_entries').delete().eq('id', id));
-    },
+    async addPlayer(p) { ok(await sb.from('players').insert(p)); },
+    async addStat(e) { ok(await sb.from('stat_entries').insert(e)); },
+    async deleteStat(id) { ok(await sb.from('stat_entries').delete().eq('id', id)); },
     async setRole(user_id, role, status) {
       ok(await sb.from('user_roles').update({ role, status }).eq('user_id', user_id));
     },
-    async addPun(p) {
-      ok(await sb.from('punishments').insert(p));
-    },
-    async voidPun(id, reason) {
-      ok(await sb.from('punishments').update({ voided_reason: reason }).eq('id', id));
-    },
-    async saveRules(year, rules) {
-      ok(await sb.from('season_rules').upsert({ year, rules }));
-    },
-    async saveHall(month, picks) {
-      ok(await sb.from('hall_picks').upsert({ month, picks }));
-    },
+    async addPun(p) { ok(await sb.from('punishments').insert(p)); },
+    async voidPun(id, reason) { ok(await sb.from('punishments').update({ voided_reason: reason }).eq('id', id)); },
+    async saveRules(year, rules) { ok(await sb.from('season_rules').upsert({ year, rules })); },
+    async saveHall(month, picks) { ok(await sb.from('hall_picks').upsert({ month, picks })); },
   };
   return api;
 }
@@ -173,9 +128,7 @@ function avatar(i) {
     x.arc(80, 92, 8, .2, Math.PI - .2);
     x.stroke();
     return c.toDataURL('image/jpeg', .82);
-  } catch {
-    return null;
-  }
+  } catch { return null; }
 }
 let n = 0; const id = p => `${p}${++n}`;
 function demoData() {
@@ -187,10 +140,7 @@ function demoData() {
   const draw = (ids, w) => {
     const tot = ids.reduce((s, x) => s + w[P(x).position], 0);
     let v = r() * tot;
-    for (const x of ids) {
-      v -= w[P(x).position];
-      if (v <= 0) return x;
-    }
+    for (const x of ids) { v -= w[P(x).position]; if (v <= 0) return x; }
     return ids[0];
   };
   const out = players.slice(2).map(p => p.id), matches = [], slots = [], stats = [];
@@ -230,22 +180,12 @@ export function demoApi() {
   const D = demoData();
   let uid = 'demo-me';
   const clone = () => JSON.parse(JSON.stringify(D));
-  const err = m => {
-    const e = new Error(m);
-    e.code = '23505';
-    throw e;
-  };
+  const err = m => { const e = new Error(m); e.code = '23505'; throw e; };
   const api = {
     demo: true, D,
-    async session() {
-      return uid;
-    }, onAuth() { }, me: () => uid,
-    async signOut() { }, async load() {
-      return clone();
-    }, subscribe() { },
-    setRole(r) {
-      D.roles.find(x => x.user_id === 'demo-me').role = r;
-    },
+    async session() { return uid; }, onAuth() { }, me: () => uid,
+    async signOut() { }, async load() { return clone(); }, subscribe() { },
+    setRole(r) { D.roles.find(x => x.user_id === 'demo-me').role = r; },
     async pick(_X, mid, team, slot, pid) {
       if (D.slots.some(s => s.match_id === mid && s.team === team && s.slot === slot && s.player_id !== pid)) err('ocupada');
       const mine = D.slots.find(s => s.match_id === mid && s.player_id === pid);
@@ -255,12 +195,8 @@ export function demoApi() {
       const s = D.slots.find(s => s.match_id === mid && s.player_id === pid);
       if (s) s.confirmed = v;
     },
-    async release(mid, pid) {
-      D.slots = D.slots.filter(s => !(s.match_id === mid && s.player_id === pid));
-    },
-    async updatePlayer(pid, f) {
-      Object.assign(D.players.find(p => p.id === pid), f);
-    },
+    async release(mid, pid) { D.slots = D.slots.filter(s => !(s.match_id === mid && s.player_id === pid)); },
+    async updatePlayer(pid, f) { Object.assign(D.players.find(p => p.id === pid), f); },
     async place(mid, team, slot, pid) {
       D.slots = D.slots.filter(s => !(s.match_id === mid && ((s.team === team && s.slot === slot) || s.player_id === pid)));
       D.slots.push({ match_id: mid, team, slot, player_id: pid, confirmed: false, attended: null });
@@ -280,30 +216,14 @@ export function demoApi() {
       D.stats = D.stats.filter(s => !(s.match_id === mid && s.source === 'oficial'));
       r.stats.filter(s => s.goals || s.assists || s.saves || s.conceded).forEach(s => D.stats.push({ id: id('s'), match_id: mid, source: 'oficial', ...s }));
     },
-    async addPlayer(p) {
-      D.players.push({ id: id('p'), user_id: null, active: true, ...p });
-    },
-    async addStat(e) {
-      D.stats.push({ id: id('s'), created_by: uid, created_at: new Date().toISOString(), ...e });
-    },
-    async deleteStat(sid) {
-      D.stats = D.stats.filter(s => s.id !== sid);
-    },
-    async setRole(user_id, role, status) {
-      Object.assign(D.roles.find(r => r.user_id === user_id), { role, status });
-    },
-    async addPun(p) {
-      D.puns.push({ id: id('x'), ...p });
-    },
-    async voidPun(pid, reason) {
-      D.puns.find(p => p.id === pid).voided_reason = reason;
-    },
-    async saveRules(year, rules) {
-      D.rules = D.rules.filter(r => r.year !== year).concat({ year, rules });
-    },
-    async saveHall(month, picks) {
-      D.hall = D.hall.filter(h => h.month !== month).concat({ month, picks });
-    },
+    async addPlayer(p) { D.players.push({ id: id('p'), user_id: null, active: true, ...p }); },
+    async addStat(e) { D.stats.push({ id: id('s'), created_by: uid, created_at: new Date().toISOString(), ...e }); },
+    async deleteStat(sid) { D.stats = D.stats.filter(s => s.id !== sid); },
+    async setRole(user_id, role, status) { Object.assign(D.roles.find(r => r.user_id === user_id), { role, status }); },
+    async addPun(p) { D.puns.push({ id: id('x'), ...p }); },
+    async voidPun(pid, reason) { D.puns.find(p => p.id === pid).voided_reason = reason; },
+    async saveRules(year, rules) { D.rules = D.rules.filter(r => r.year !== year).concat({ year, rules }); },
+    async saveHall(month, picks) { D.hall = D.hall.filter(h => h.month !== month).concat({ month, picks }); },
   };
   return api;
 }
