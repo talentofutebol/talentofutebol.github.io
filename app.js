@@ -1,12 +1,12 @@
 // Talento Futebol — app (telas, ações e renderização).
 // Mapa do arquivo: ícones → tema → estado e auxiliares → rotas → moldura (topo, menu, barra) →
 // ranking → campo e cartinhas → telas (V.*) → formulários → Diretoria → perfil → entrar → render → ações (A.*) → eventos → início.
-import { liveApi, demoApi } from './api.js?v=26';
-import { MASCOT } from './mascot.js?v=26';
+import { liveApi, demoApi } from './api.js?v=27';
+import { MASCOT } from './mascot.js?v=27';
 import {
-  POS, POSAB, SLOT_AB, SLOT_NAME, TEAM, ROLE, DEF_RULES, RULE_NAMES, RANKS, HALL, esc, today, fdate, fmonth, hhmm, first, okPhoto,
+  POS, POSAB, SLOT_AB, SLOT_NAME, TEAM, ROLE, DEF_RULES, RULE_NAMES, GK_WEIGHTS, GK_MIN, RANKS, HALL, esc, today, fdate, fmonth, hhmm, first, okPhoto,
   rulesFor, slotsOf, grid, played, matchStats, compute, order, winners, photoFromFile
-} from './logic.js?v=26';
+} from './logic.js?v=27';
 
 /* ---------- ícones (traço único, estilo Lucide) ---------- */
 const P = {
@@ -105,7 +105,7 @@ const NAV = [['inicio', 'Início', 'home'], ['jogos', 'Jogos', 'cal'], ['ranking
 function frame(body) {
   const r = role(), me = myPlayer(), cur = k => S.route === k || S.route.startsWith(k + '-') || (k === 'jogos' && S.route.startsWith('partida')) || (k === 'elenco' && S.route.startsWith('jogador'));
   const link = ([k, n, i]) => `<a href="#${k}" data-go="${k}" ${cur(k) ? 'aria-current="page"' : ''}>${ic(i)}${n}</a>`;
-  const extra = [['estatisticas', 'Estatísticas', 'chart'], ['elenco', 'Elenco', 'users'], ['hall', 'Hall da Family', 'trophy'], ['diretoria', isAux() ? 'Painel do Auxiliar' : 'Diretoria', 'shield']];
+  const extra = [['estatisticas', 'Estatísticas', 'chart'], ['regras', 'Como pontua', 'list'], ['elenco', 'Elenco', 'users'], ['hall', 'Hall da Family', 'trophy'], ['diretoria', isAux() ? 'Painel do Auxiliar' : 'Diretoria', 'shield']];
   return `<header class="top"><button class="icon-btn" data-act="drawer" aria-label="Abrir menu" aria-expanded="${S.ui.drawer}">${ic('menu')}</button>
     <span class="brand"><img src="mascote.svg" alt="">Talento <b>Futebol</b></span>
     <button class="icon-btn moon" data-act="theme" aria-label="${isDark() ? 'Usar modo claro' : 'Usar modo noturno'}">${ic(isDark() ? 'sun' : 'moon')}</button>
@@ -147,8 +147,8 @@ function rankList(k, limit) {
     const p = player(t.id), o = prev.indexOf(t.id), df = o < 0 ? 0 : o - i;
     return `<a class="item" href="#jogador-${esc(t.id)}" data-go="jogador-${esc(t.id)}"><span class="rk ${i < 3 ? 'm' + (i + 1) : ''}">${i + 1}</span>${avatar(p)}
       <span class="grow"><b>${esc(p.full_name)}</b> ${df > 0 ? `<small class="up">▲${df}</small>` : df < 0 ? `<small class="down">▼${-df}</small>` : ''}<br>
-      <small class="muted">${k === 'gk' ? `${t.def} defesas · ${t.gs} sofridos` : k === 'pres' ? `${t.j} jogos · ${t.faltas} faltas` : `${t.g} G · ${t.a} A · ${t.v} V · ${t.cr} craque`}</small></span>
-      <span class="big-n num">${t[R.key]}<small>${R.unit}</small></span></a>`;
+      <small class="muted">${k === 'gk' ? `${t.gs} sofridos em ${t.gk} jogos (${fmtN(t.gsavg)}/jogo) · ${t.pen} pênalti${t.pen === 1 ? '' : 's'} · ${t.mv} voto${t.mv === 1 ? '' : 's'}` : k === 'pres' ? `${t.j} jogos · ${t.faltas} faltas` : `${t.g} G · ${t.a} A · ${t.v} V · ${t.cr} craque`}</small></span>
+      <span class="big-n num">${k === 'pts' || k === 'gk' ? fmtN(t[R.key]) : t[R.key]}<small>${R.unit}</small></span></a>`;
   }).join('') || '<p class="muted">Ninguém neste ranking ainda.</p>'}</div>`;
 }
 
@@ -168,7 +168,7 @@ function cardHTML(m, team, slot, row, T, flip) {
   return `<button class="card ${team}${hold ? ' hold' : ''}${sel ? ' selected' : ''}${flip ? ' flip' : ''}" ${attrs}>
     ${conf && m.status === 'agendada' ? `<span class="tick">${ic('check')}</span>` : hold ? '<span class="tick wait" aria-hidden="true">…</span>' : ''}
     ${m.mvp === p.id ? `<svg class="mvp" viewBox="0 0 24 24" aria-hidden="true">${P.star}</svg>` : ''}
-    <div class="shield"><div class="face"><span class="rt"><b class="num">${t.pts}</b><span>${POSAB[p.position] || SLOT_AB[slot]}</span></span>
+    <div class="shield"><div class="face"><span class="rt"><b class="num">${fmtN(t.pts)}</b><span>${POSAB[p.position] || SLOT_AB[slot]}</span></span>
     <span class="ph">${okPhoto(p.photo) ? `<img src="${p.photo}" alt="">` : esc(p.full_name.slice(0, 2).toUpperCase())}</span><span class="nm">${esc(p.nickname || first(p.full_name))}</span></div></div>
     ${me && me.id === p.id ? '<span class="you">VOCÊ</span>' : ''}</button>`;
 }
@@ -290,6 +290,7 @@ function countdown(m) {
   const d = Math.floor(ms / 864e5), h = Math.floor(ms % 864e5 / 36e5), mi = Math.floor(ms % 36e5 / 6e4);
   return d ? `Faltam ${d}d ${h}h` : h ? `Faltam ${h}h ${mi}min` : `Faltam ${mi}min`;
 }
+const fmtN = n => n == null ? '—' : String(Math.round(n * 100) / 100).replace('.', ',');
 const V = {};
 V.inicio = () => {
   const ms = sorted(), nx = upcoming()[0], last = ms.filter(m => m.status === 'encerrada').pop(), me = myPlayer();
@@ -343,7 +344,7 @@ V.partida = id => {
     h += votePanel(m);
     h += ['azul', 'vermelho'].map(t => `<section class="team-block ${t}"><h3>${TEAM[t]}</h3><div class="list">${g[t].filter(s => s && played(s)).map(s => {
       const x = st[s.player_id] || { g: 0, a: 0, d: 0 }, p = player(s.player_id);
-      return `<a class="item" href="#jogador-${esc(p.id)}" data-go="jogador-${esc(p.id)}">${avatar(p)}<span class="grow"><b>${esc(p.full_name)}</b><br><small class="muted">${s.slot === 0 ? 'Goleiro · ' : ''}${x.g} gol${x.g === 1 ? '' : 's'} · ${x.a} assist.${s.slot === 0 ? ` · ${x.d} defesas` : ''}</small></span>${m.mvp === p.id ? '<span class="badge gold">Craque</span>' : ''}</a>`;
+      return `<a class="item" href="#jogador-${esc(p.id)}" data-go="jogador-${esc(p.id)}">${avatar(p)}<span class="grow"><b>${esc(p.full_name)}</b><br><small class="muted">${s.slot === 0 ? 'Goleiro · ' : ''}${x.g} gol${x.g === 1 ? '' : 's'} · ${x.a} assist.${s.slot === 0 ? ` · ${x.pen} pênalti${x.pen === 1 ? '' : 's'} defendido${x.pen === 1 ? '' : 's'}` : ''}</small></span>${m.mvp === p.id ? '<span class="badge gold">Craque</span>' : ''}</a>`;
     }).join('')}</div></section>`).join('');
     const miss = slotsOf(S.D, m.id).filter(s => s.confirmed && s.attended === false);
     if (miss.length) h += `<section class="panel">${panelHead('flag', 'Confirmou e não foi')}${miss.map(s => `<p>${esc(player(s.player_id).full_name)} <span class="muted">· ${s.absence_reason ? 'justificada: ' + esc(s.absence_reason) : 'sem justificativa'}</span></p>`).join('')}</section>`;
@@ -359,7 +360,7 @@ function resultForm(m) {
     if (!s) return '';
     const e = oficial[s.player_id] || {}, p = player(s.player_id), pl = m.status === 'encerrada' ? played(s) : s.confirmed;
     return `<div class="res-row" data-row="${esc(s.player_id)}" data-gk="${i === 0 ? 1 : ''}"><div class="row"><b class="grow">${i === 0 ? 'Goleiro · ' : ''}${esc(p.full_name)}</b><label class="check"><input type="checkbox" data-k="played" ${pl ? 'checked' : ''}> Jogou</label></div>
-      <div class="nums"><label>Gols<input data-k="goals" type="number" min="0" inputmode="numeric" value="${e.goals || 0}"></label><label>Assist.<input data-k="assists" type="number" min="0" inputmode="numeric" value="${e.assists || 0}"></label>${i === 0 ? `<label>Defesas<input data-k="saves" type="number" min="0" inputmode="numeric" value="${e.saves || 0}"></label><label>Sofridos<input data-k="conceded" type="number" min="0" inputmode="numeric" value="${e.conceded || 0}"></label>` : ''}</div>
+      <div class="nums"><label>Gols<input data-k="goals" type="number" min="0" inputmode="numeric" value="${e.goals || 0}"></label><label>Assist.<input data-k="assists" type="number" min="0" inputmode="numeric" value="${e.assists || 0}"></label>${i === 0 ? `<label>Pênaltis def.<input data-k="penalties_saved" type="number" min="0" inputmode="numeric" value="${e.penalties_saved || 0}"></label><label>Sofridos<input data-k="conceded" type="number" min="0" inputmode="numeric" value="${e.conceded || 0}"></label>` : ''}</div>
       ${s.confirmed ? `<label class="field"><span>Se confirmou e não foi: justificativa (vazio = falta)</span><input data-k="reason" maxlength="120" value="${esc(s.absence_reason || '')}"></label>` : ''}</div>`;
   }).join('');
   const aux = S.D.stats.filter(e => e.match_id === m.id && e.source === 'auxiliar');
@@ -371,9 +372,38 @@ function resultForm(m) {
     <label class="field"><span>Craque da partida <small class="muted">(a votação da galera define o craque; esta escolha vale no empate ou sem votos)</small></span><select id="r_mvp"><option value="">Não definido</option>${people.map(p => `<option value="${esc(p.id)}" ${m.mvp === p.id ? 'selected' : ''}>${esc(p.full_name)}</option>`).join('')}</select></label>
     <div class="two"><button class="btn" data-act="closeform">Cancelar</button><button class="btn primary" data-act="saveresult" data-id="${esc(m.id)}">Salvar e encerrar</button></div></section>`;
 }
+V.regras = () => {
+  const R = rulesFor(S.D, season()), T = table(), pt = n => fmtN(n).replace(/^(\d+)$/, '$1,0');
+  const gks = order(S.D, T, 'gk'), W = GK_WEIGHTS, pct = x => Math.round(x * 100) + '%';
+  const row = (k, ex) => `<div class="item"><span class="grow"><b>${RULE_NAMES[k]}</b>${ex ? `<br><small class="muted">${ex}</small>` : ''}</span><span class="big-n num">+${pt(R[k])}<small>pts</small></span></div>`;
+  return `${head('Como pontua', 'Simples e transparente: tudo é recalculado sozinho quando a partida é encerrada.', seasonSel())}
+  <div class="cols"><div>
+    <section class="panel">${panelHead('ball', 'Pontos por partida')}<div class="list">
+      ${row('gol', 'Linha e goleiro')}${row('ass', 'Linha e goleiro')}${row('craque', 'Quem ganha a votação da galera')}${row('pen', 'Só para o goleiro')}</div>
+      <p class="muted small">Não contam pontos: vitória, empate, derrota, cartões, faltas ou punições.</p></section>
+    <section class="panel">${panelHead('list', 'Exemplos')}
+      <p><b>Atacante</b>: 2 gols, 1 assistência e MVP<br><span class="num">2 × ${pt(R.gol)} + 1 × ${pt(R.ass)} + ${pt(R.craque)} = <b>${pt(2 * R.gol + R.ass + R.craque)} pts</b></span></p>
+      <p><b>Goleiro</b>: 1 pênalti defendido e 1 assistência<br><span class="num">${pt(R.pen)} + ${pt(R.ass)} = <b>${pt(R.pen + R.ass)} pts</b></span></p>
+      <p class="muted small">Goleiro é quem jogou na vaga GOL da partida. A pontuação de goleiro e de linha é a mesma; só o goleiro soma pênaltis defendidos.</p></section>
+    <section class="panel">${panelHead('crown', 'Votação do MVP')}<ul class="rules">
+      <li>Abre sozinha por 24 horas quando a partida é encerrada.</li>
+      <li>Cada pessoa tem um voto por partida e não pode votar em si mesma.</li>
+      <li>Só quem jogou pode receber voto. O voto é secreto até a apuração.</li>
+      <li>Quem tiver mais votos é o MVP e ganha +${pt(R.craque)} pts. Em empate, vale a escolha da Diretoria.</li></ul></section>
+  </div><div>
+    <section class="panel">${panelHead('glove', 'Melhor goleiro')}
+      <p>Entra no ranking quem jogou <b>pelo menos ${GK_MIN} partidas no gol</b> na temporada. O índice vai de 0 a 100:</p>
+      <div class="weights">${[['Média de gols sofridos por partida', W.media, 'quanto menor, melhor'], ['Pênaltis defendidos', W.pen, 'quanto mais, melhor'], ['Votos de MVP recebidos', W.votos, 'quanto mais, melhor']].map(([n, w, d]) => `<div class="weight"><span><b>${n}</b><small>${d}</small></span><i style="--p:${pct(w)}"></i><b class="num">${pct(w)}</b></div>`).join('')}</div>
+      <p class="muted small">Cada critério vira uma nota de 0 a 1 comparando os goleiros do ranking: a menor média de gols sofridos vale 1 e a maior vale 0; quem mais defendeu pênaltis vale 1; quem mais recebeu votos de MVP vale 1. Índice = (60% × nota da média + 20% × nota dos pênaltis + 20% × nota dos votos) × 100.</p></section>
+    <section class="panel">${panelHead('bars', 'Goleiros agora')}${gks.length ? `<div class="table-wrap"><table class="gk-table"><thead><tr><th>Goleiro</th><th>Jogos</th><th>Sofridos</th><th>Média</th><th>Pênaltis</th><th>Votos</th><th>Índice</th></tr></thead><tbody>
+      ${gks.map(t => `<tr><td><a href="#jogador-${esc(t.id)}" data-go="jogador-${esc(t.id)}">${esc(player(t.id).full_name)}</a></td><td class="num">${t.gk}</td><td class="num">${t.gs}</td><td class="num">${fmtN(t.gsavg)}</td><td class="num">${t.pen}</td><td class="num">${t.mv}</td><td class="num"><b>${fmtN(t.gki)}</b></td></tr>`).join('')}</tbody></table></div>`
+      : `<p class="muted">Ainda ninguém jogou ${GK_MIN} partidas no gol nesta temporada.</p>`}</section>
+  </div></div>`;
+};
 V.ranking = () => `${head('Ranking', 'Atualizado a cada partida encerrada.', seasonSel())}
   <div class="seg" role="group" aria-label="Tipo de ranking">${Object.entries(RANKS).map(([k, r]) => `<button data-act="rank" data-id="${k}" aria-pressed="${S.ui.rank === k}">${r.label}</button>`).join('')}</div>
-  <section class="panel">${rankList(S.ui.rank)}<p class="muted small">▲▼ comparam com a rodada anterior.</p></section>`;
+  ${S.ui.rank === 'gk' ? `<p class="muted small">Goleiros com pelo menos ${GK_MIN} partidas no gol. Índice de 0 a 100.</p>` : ''}
+  <section class="panel">${rankList(S.ui.rank)}<p class="muted small">▲▼ comparam com a rodada anterior. <a href="#regras" data-go="regras">Como a pontuação funciona</a></p></section>`;
 function bars(rows, unit, fmt = v => v) {
   if (!rows.length) return '<p class="muted">Sem dados ainda.</p>';
   const mx = Math.max(1, ...rows.map(r => r.v));
@@ -420,7 +450,7 @@ function chartLine(h) {
   return `<svg class="chart" viewBox="0 0 340 135" role="img" aria-label="Pontos acumulados, ${v[v.length - 1]} no total">${[lo, hi].map(n => `<line x1="34" x2="324" y1="${Y(n)}" y2="${Y(n)}" stroke="var(--line)"/><text x="28" y="${Y(n) + 4}" text-anchor="end" font-size="11" fill="var(--muted)">${n}</text>`).join('')}<polyline fill="none" stroke="var(--text)" stroke-width="2.5" stroke-linejoin="round" points="${v.map((n, i) => X(i) + ',' + Y(n)).join(' ')}"/><circle cx="${X(v.length - 1)}" cy="${Y(v[v.length - 1])}" r="5" fill="var(--amarelo)" stroke="var(--text)" stroke-width="2"/>${[0, h.length - 1].map(i => `<text x="${X(i)}" y="130" font-size="11" fill="var(--muted)" text-anchor="${i ? 'end' : 'start'}">${h[i].date.slice(8)}/${h[i].date.slice(5, 7)}</text>`).join('')}</svg>`;
 }
 function statsGrid(p, t) {
-  const st = [['Jogos', t.j], ['Vitórias', t.v], ['Empates', t.e], ['Derrotas', t.d], ['Gols', t.g], ['Assist.', t.a], ['Aproveit.', t.apr + '%'], ['Craque', t.cr], ['MVP da galera', mvpWins(p.id)], ['Votos de MVP', mvpVotes(p.id)], ['Presença', t.pres + '%'], ['Faltas', t.faltas], ...(p.position === 'Goleiro' || t.gk ? [['Defesas', t.def], ['Sem sofrer', t.sg]] : [])];
+  const st = [['Jogos', t.j], ['Vitórias', t.v], ['Empates', t.e], ['Derrotas', t.d], ['Gols', t.g], ['Assist.', t.a], ['Aproveit.', t.apr + '%'], ['MVP', t.cr], ['Votos de MVP', mvpVotes(p.id)], ['Presença', t.pres + '%'], ...(p.position === 'Goleiro' || t.gk ? [['Gols sofridos', t.gs], ['Sofridos/jogo', fmtN(t.gsavg)], ['Pênaltis def.', t.pen], ['Índice goleiro', t.gki == null ? `${t.gk}/${GK_MIN} jogos` : fmtN(t.gki)]] : [])];
   return `<div class="four">${st.map(([n, v]) => `<div class="stat"><b class="num">${v}</b><span>${n}</span></div>`).join('')}</div>`;
 }
 function recent(pid) {
@@ -434,23 +464,22 @@ function recent(pid) {
 }
 V.jogador = id => {
   const p = player(id), T = table(), t = T[id] || compute({ ...S.D, matches: [] })[id] || { pts: 0, hist: [] }, rk = order(S.D, T, 'pts').map(x => x.id).indexOf(id);
-  const puns = S.D.puns.filter(x => x.player_id === id).sort((a, b) => b.date.localeCompare(a.date));
   const titles = [...new Set(S.D.matches.filter(m => m.status === 'encerrada').map(m => m.date.slice(0, 7)))].filter(mm => mm < today().slice(0, 7)).flatMap(mm => winners(S.D, mm).filter(w => w.id === id).map(w => `${w.title} · ${fmonth(mm)}`));
   return `<button class="btn ghost" data-go="elenco">${ic('back')}Elenco</button>
-    <section class="panel"><div class="prof-head" style="padding-right:0">${avatar(p, 'lg')}<div style="min-width:0"><h2>${esc(p.full_name)}</h2><p class="muted">${p.nickname ? '“' + esc(p.nickname) + '” · ' : ''}<span class="badge azul">${esc(p.position)}</span>${p.shirt != null ? ' · camisa ' + esc(p.shirt) : ''}</p></div><div class="pts"><b class="num">${t.pts}</b><span>pts${rk >= 0 ? ' · ' + (rk + 1) + 'º' : ''}</span></div></div></section>
+    <section class="panel"><div class="prof-head" style="padding-right:0">${avatar(p, 'lg')}<div style="min-width:0"><h2>${esc(p.full_name)}</h2><p class="muted">${p.nickname ? '“' + esc(p.nickname) + '” · ' : ''}<span class="badge azul">${esc(p.position)}</span>${p.shirt != null ? ' · camisa ' + esc(p.shirt) : ''}</p></div><div class="pts"><b class="num">${fmtN(t.pts)}</b><span>pts${rk >= 0 ? ' · ' + (rk + 1) + 'º' : ''}</span></div></div></section>
     ${seasonSel()}${statsGrid(p, t)}
     <section class="panel">${panelHead('chart', 'Evolução dos pontos')}${chartLine(t.hist)}</section>
     ${titles.length ? `<section class="panel">${panelHead('trophy', 'Conquistas')}${titles.map(x => `<p>${esc(x)}</p>`).join('')}</section>` : ''}
     <section class="panel">${panelHead('flag', 'Últimos jogos')}${recent(id)}</section>
-    <section class="panel">${panelHead('shield', 'Punições')}${puns.map(x => `<div class="item"><span class="grow">${fdate(x.date)} · <b class="num">−${x.points} pts</b><br><small class="muted">${esc(x.reason)}${x.voided_reason ? ' · anulada: ' + esc(x.voided_reason) : ''}</small></span>${isAdmin() && !x.voided_reason ? `<button class="btn sm" data-act="voidpun" data-id="${esc(x.id)}">Anular</button>` : ''}</div>`).join('') || '<p class="muted">Ficha limpa.</p>'}
-      ${isAdmin() ? `<div class="wrap"><button class="btn sm" data-act="form" data-id="pun-${esc(id)}">Aplicar punição</button><button class="btn sm" data-act="form" data-id="player-${esc(id)}">Editar jogador</button></div>` : ''}${formSlot('pun-' + id)}${formSlot('player-' + id)}</section>`;
+    ${isAdmin() ? `<section class="panel">${panelHead('cog', 'Diretoria')}
+      <div class="wrap"><button class="btn sm" data-act="form" data-id="player-${esc(id)}">Editar jogador</button></div>${formSlot('player-' + id)}</section>` : ''}`;
 };
 V.hall = () => {
   const months = [...new Set(sorted().filter(m => m.status === 'encerrada').map(m => m.date.slice(0, 7)))].reverse(), icons = { g: 'ball', a: 'assist', gk: 'glove', pts: 'crown', pres: 'handshake' };
   return `${head('Hall da Family', 'Os donos de cada mês. Empate divide o título.')}${months.map(mm => `<section class="panel"><div class="panel-head"><h3 style="text-transform:capitalize">${ic('trophy')}${fmonth(mm)}</h3>${mm === today().slice(0, 7) ? '<span class="badge ok">Parcial</span>' : ''}</div>
     <div class="list">${winners(S.D, mm).map(w => {
     const p = player(w.id);
-    return `<a class="item" href="#jogador-${esc(p.id)}" data-go="jogador-${esc(p.id)}">${avatar(p)}<span class="grow"><span class="badge gold">${ic(icons[w.k])}${w.title}</span>${w.manual ? ' <small class="muted">escolha da Diretoria</small>' : ''}<br><b>${esc(p.full_name)}</b><br><small class="muted">${w.t.j} jogos · ${w.t.g} G · ${w.t.a} A · ${w.t.v} V · ${w.t.pts} pts</small></span></a>`;
+    return `<a class="item" href="#jogador-${esc(p.id)}" data-go="jogador-${esc(p.id)}">${avatar(p)}<span class="grow"><span class="badge gold">${ic(icons[w.k])}${w.title}</span>${w.manual ? ' <small class="muted">escolha da Diretoria</small>' : ''}<br><b>${esc(p.full_name)}</b><br><small class="muted">${w.t.j} jogos · ${w.t.g} G · ${w.t.a} A · ${w.t.v} V · ${fmtN(w.t.pts)} pts</small></span></a>`;
   }).join('') || '<p class="muted">Sem destaques.</p>'}</div>
     ${isAdmin() ? `<button class="btn sm" data-act="form" data-id="hall-${mm}">Definir destaques</button>${formSlot('hall-' + mm)}` : ''}</section>`).join('') || `<section class="panel"><div class="empty"><p>Os primeiros campeões aparecem depois do primeiro jogo encerrado.</p></div></section>`}`;
 };
@@ -483,7 +512,7 @@ const FORMS = {
     const ms = sorted().filter(m => m.status === 'encerrada').reverse();
     if (!ms.length) return '<p class="muted">Ainda não há partida encerrada.</p><button class="btn" data-act="closeform">Fechar</button>';
     const pl = m => slotsOf(S.D, m.id).filter(played).map(s => `<option value="${esc(s.player_id)}">${esc(player(s.player_id).full_name)} (${TEAM[s.team]})</option>`).join('');
-    return `<b>Registrar estatística</b><label class="field"><span>Partida</span><select id="a_m" data-change="auxmatch">${ms.map(m => `<option value="${esc(m.id)}">${fdate(m.date)} · Azul ${m.score_azul} × ${m.score_vermelho} Vermelho</option>`).join('')}</select></label><label class="field"><span>Jogador</span><select id="a_p">${pl(ms[0])}</select></label><div class="three"><label class="field"><span>Gols</span><input id="a_g" type="number" min="0" value="0" inputmode="numeric"></label><label class="field"><span>Assist.</span><input id="a_a" type="number" min="0" value="0" inputmode="numeric"></label><label class="field"><span>Defesas</span><input id="a_d" type="number" min="0" value="0" inputmode="numeric"></label></div><p class="muted small">Os números são somados aos da partida. Só a Diretoria pode desfazer.</p><div class="two"><button class="btn" data-act="closeform">Cancelar</button><button class="btn primary" data-act="saveaux">Registrar</button></div>`;
+    return `<b>Registrar estatística</b><label class="field"><span>Partida</span><select id="a_m" data-change="auxmatch">${ms.map(m => `<option value="${esc(m.id)}">${fdate(m.date)} · Azul ${m.score_azul} × ${m.score_vermelho} Vermelho</option>`).join('')}</select></label><label class="field"><span>Jogador</span><select id="a_p">${pl(ms[0])}</select></label><div class="three"><label class="field"><span>Gols</span><input id="a_g" type="number" min="0" value="0" inputmode="numeric"></label><label class="field"><span>Assist.</span><input id="a_a" type="number" min="0" value="0" inputmode="numeric"></label><label class="field"><span>Pênaltis defendidos (goleiro)</span><input id="a_d" type="number" min="0" value="0" inputmode="numeric"></label></div><p class="muted small">Os números são somados aos da partida. Só a Diretoria pode desfazer.</p><div class="two"><button class="btn" data-act="closeform">Cancelar</button><button class="btn primary" data-act="saveaux">Registrar</button></div>`;
   },
 };
 
@@ -518,7 +547,7 @@ V.diretoria = () => {
     <section class="panel">${panelHead('users', 'Elenco completo')}<div class="list">${[...S.D.players].sort((a, b) => a.full_name.localeCompare(b.full_name, 'pt-BR')).map(p => `<a class="item" href="#jogador-${esc(p.id)}" data-go="jogador-${esc(p.id)}">${avatar(p)}<span class="grow"><b>${esc(p.full_name)}</b><br><small class="muted">${esc(p.position)}${p.active ? '' : ' · removido'}${p.user_id ? '' : ' · sem conta'}</small></span>${ic('chev', 'chev')}</a>`).join('')}</div></section>`,
     cargos: `<section class="panel">${panelHead('key', 'Cargos e acessos')}${r === 'diretor' ? '<p class="muted small">Quem cria conta entra como Jogador. Aqui você define Co-Diretor e Auxiliar, ou suspende alguém.</p>' : '<p class="muted small">Só o Diretor altera cargos.</p>'}<div class="list">${users.sort((a, b) => (a.r === 'diretor' ? -1 : 0) - (b.r === 'diretor' ? -1 : 0) || a.p.full_name.localeCompare(b.p.full_name)).map(roleRow).join('')}</div></section>
     <div class="legendbox"><p><b>Co-Diretor</b>: administra tudo, menos cargos.</p><p><b>Auxiliar</b>: só adiciona jogadores e estatísticas.</p><p><b>Jogador</b>: escolhe vaga, confirma e edita o próprio perfil.</p></div>`,
-    pontuacao: `<section class="panel">${panelHead('cog', 'Pontuação de ' + esc(season()), seasonSel())}<div class="two">${Object.keys(DEF_RULES).map(k => `<label class="field"><span>${RULE_NAMES[k]}</span><input id="r_${k}" type="number" step="1" value="${R[k]}"></label>`).join('')}</div><button class="btn" data-act="saverules">Salvar pontuação</button><p class="muted small">Vale para todas as partidas da temporada; o ranking é recalculado na hora.</p></section>`,
+    pontuacao: `<section class="panel">${panelHead('cog', 'Pontuação de ' + esc(season()), seasonSel())}<div class="two">${Object.keys(DEF_RULES).map(k => `<label class="field"><span>${RULE_NAMES[k]}</span><input id="r_${k}" type="number" step="0.5" min="0" inputmode="decimal" value="${R[k]}"></label>`).join('')}</div><button class="btn" data-act="saverules">Salvar pontuação</button><p class="muted small">Vale para todas as partidas da temporada; o ranking é recalculado na hora.</p></section>`,
     relatorios: `<section class="panel">${panelHead('list', 'Lançamentos dos auxiliares')}${auxE.map(e => `<div class="item"><span class="grow"><b>${esc(player(e.player_id).full_name)}</b> · ${fdate(S.D.matches.find(m => m.id === e.match_id)?.date || today())}<br><small class="muted">+${e.goals} G · +${e.assists} A · +${e.saves} D · por ${esc((S.D.players.find(p => p.user_id === e.created_by) || {}).full_name || 'auxiliar')}</small></span><button class="btn danger sm" data-act="delstat" data-id="${esc(e.id)}">Remover</button></div>`).join('') || '<p class="muted">Nenhum lançamento.</p>'}</section>
     <section class="panel">${panelHead('flag', 'Comprometimento')}${comp.map(t => `<p>${esc(player(t.id).full_name)}: <b class="num">${t.pres}%</b> <span class="muted">(${t.faltas} faltas, ${t.just} justificadas)</span></p>`).join('') || '<p class="muted">Sem partidas encerradas.</p>'}</section>
     <section class="panel">${panelHead('list', 'Registro de alterações')}${S.D.log.slice(0, 40).map(logTxt).join('') || '<p class="muted">Nada registrado.</p>'}</section>`
@@ -538,7 +567,7 @@ function sheet() {
       <div class="two"><button class="btn" data-act="sheetedit">Cancelar</button><button class="btn primary" data-act="saveme">Salvar</button></div>`
     : (() => {
       const T = table(), t = T[me.id] || { pts: 0, hist: [], j: 0, v: 0, e: 0, d: 0, g: 0, a: 0, apr: 0, cr: 0, pres: 0, faltas: 0 }, rk = order(S.D, T, 'pts').map(x => x.id).indexOf(me.id);
-      return `<div class="prof-head"><label class="ph-edit" title="Trocar foto">${avatar(me, 'lg')}<span class="cam">${ic('camera')}</span><input type="file" accept="image/*" data-change="quickphoto" class="sr" aria-label="Trocar foto de perfil"></label><div style="min-width:0"><h2>${esc(me.full_name)}</h2><p class="muted">${me.nickname ? '“' + esc(me.nickname) + '” · ' : ''}<span class="badge azul">${esc(me.position)}</span></p></div><div class="pts"><b class="num">${t.pts}</b><span>pts${rk >= 0 ? ' · ' + (rk + 1) + 'º' : ''}</span></div></div>
+      return `<div class="prof-head"><label class="ph-edit" title="Trocar foto">${avatar(me, 'lg')}<span class="cam">${ic('camera')}</span><input type="file" accept="image/*" data-change="quickphoto" class="sr" aria-label="Trocar foto de perfil"></label><div style="min-width:0"><h2>${esc(me.full_name)}</h2><p class="muted">${me.nickname ? '“' + esc(me.nickname) + '” · ' : ''}<span class="badge azul">${esc(me.position)}</span></p></div><div class="pts"><b class="num">${fmtN(t.pts)}</b><span>pts${rk >= 0 ? ' · ' + (rk + 1) + 'º' : ''}</span></div></div>
       ${statsGrid(me, t)}<section class="stack">${panelHead('chart', 'Evolução dos pontos')}${chartLine(t.hist)}</section><section class="stack">${panelHead('flag', 'Últimos jogos')}${recent(me.id)}</section>
       <section class="stack">${panelHead('person', 'Dados do perfil')}<dl class="dl">${[['Nome completo', me.full_name], ['Apelido', me.nickname], ['Posição', me.position], ['Posição secundária', me.pos2], ['Camisa', me.shirt], ['Pé preferido', me.foot], ['Cargo', ROLE[role()]]].map(([k, v]) => `<div><dt>${k}</dt><dd>${v != null && v !== '' ? esc(v) : '<span class="muted">—</span>'}</dd></div>`).join('')}</dl><button class="btn" data-act="sheetedit">Editar meus dados</button></section>`;
     })();
@@ -676,7 +705,7 @@ const A = {
     document.querySelectorAll('[data-row]').forEach(r => {
       const q = k => r.querySelector(`[data-k="${k}"]`), pid = r.dataset.row, pl = q('played').checked;
       attendance.push({ player_id: pid, attended: pl, reason: !pl && q('reason') ? q('reason').value.trim() : null });
-      if (pl) stats.push({ player_id: pid, goals: Math.max(0, +q('goals').value || 0), assists: Math.max(0, +q('assists').value || 0), saves: q('saves') ? Math.max(0, +q('saves').value || 0) : 0, conceded: q('conceded') ? Math.max(0, +q('conceded').value || 0) : 0 });
+      if (pl) stats.push({ player_id: pid, goals: Math.max(0, +q('goals').value || 0), assists: Math.max(0, +q('assists').value || 0), penalties_saved: q('penalties_saved') ? Math.max(0, +q('penalties_saved').value || 0) : 0, conceded: q('conceded') ? Math.max(0, +q('conceded').value || 0) : 0 });
     });
     const azul = int('#r_azul'), vermelho = int('#r_vermelho'), mvp = val('#r_mvp');
     const g = grid(S.D, mid);
@@ -738,14 +767,13 @@ const A = {
   },
   async saverules() {
     const r = {};
-    Object.keys(DEF_RULES).forEach(k => r[k] = Math.round(+val('#r_' + k) || 0));
-    if (r.falta > 0) r.falta = -r.falta;
+    Object.keys(DEF_RULES).forEach(k => r[k] = Math.max(0, Math.round(2 * (+String(val('#r_' + k)).replace(',', '.') || 0)) / 2));
     await run(() => S.api.saveRules(+season(), r), 'Pontuação salva.');
   },
   async delstat(b) { await run(() => S.api.deleteStat(b.dataset.id), 'Lançamento removido.'); },
   async saveaux() {
-    const e = { match_id: val('#a_m'), player_id: val('#a_p'), source: 'auxiliar', goals: int('#a_g'), assists: int('#a_a'), saves: int('#a_d'), conceded: 0 };
-    if (!e.goals && !e.assists && !e.saves) return toast('Informe pelo menos um número.');
+    const e = { match_id: val('#a_m'), player_id: val('#a_p'), source: 'auxiliar', goals: int('#a_g'), assists: int('#a_a'), penalties_saved: int('#a_d'), conceded: 0 };
+    if (!e.goals && !e.assists && !e.penalties_saved) return toast('Informe pelo menos um número.');
     S.ui.form = null;
     await run(() => S.api.addStat(e), 'Estatística registrada.');
   },

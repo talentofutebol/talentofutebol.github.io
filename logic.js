@@ -5,8 +5,12 @@ export const SLOT_AB = ['GOL', 'ZAG', 'ZAG', 'MEI', 'MEI', 'MEI', 'ATA'];
 export const SLOT_NAME = ['Goleiro', 'Zagueiro', 'Zagueiro', 'Meio-campo', 'Meio-campo', 'Meio-campo', 'Atacante'];
 export const TEAM = { azul: 'Azul', vermelho: 'Vermelho' };
 export const ROLE = { diretor: 'Diretor', co_diretor: 'Co-Diretor', auxiliar: 'Auxiliar', jogador: 'Jogador', suspenso: 'Suspenso' };
-export const DEF_RULES = { vit: 3, emp: 1, der: 0, gol: 2, ass: 2, craque: 5, sg: 3, def: 0, falta: -3 };
-export const RULE_NAMES = { vit: 'Vitória', emp: 'Empate', der: 'Derrota', gol: 'Gol', ass: 'Assistência', craque: 'Craque da partida', sg: 'Goleiro sem sofrer gol', def: 'Cada defesa', falta: 'Falta sem justificativa' };
+// Pontuação individual (igual para linha e goleiro; só goleiro defende pênalti). Sem cartões, faltas ou punições.
+export const DEF_RULES = { gol: 0.5, ass: 1, craque: 1.5, pen: 2 };
+export const RULE_NAMES = { gol: 'Gol', ass: 'Assistência', craque: 'MVP da partida', pen: 'Pênalti defendido (goleiro)' };
+// Melhor goleiro: pesos dos critérios e mínimo de partidas no gol.
+export const GK_WEIGHTS = { media: 0.6, pen: 0.2, votos: 0.2 };
+export const GK_MIN = 3;
 
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const today = () => {
@@ -20,8 +24,9 @@ export const first = n => String(n || '').trim().split(/\s+/)[0];
 export const okPhoto = p => typeof p === 'string' && /^data:image\/jpeg;base64,[\w+/=]+$/.test(p);
 
 export function rulesFor(D, year) {
-  const r = D.rules.find(x => String(x.year) === String(year));
-  return { ...DEF_RULES, ...(r ? r.rules : {}) };
+  const r = D.rules.find(x => String(x.year) === String(year)), saved = r ? r.rules : {}, out = { ...DEF_RULES };
+  for (const k in DEF_RULES) if (typeof saved[k] === 'number') out[k] = saved[k];
+  return out;
 }
 export const slotsOf = (D, mid) => D.slots.filter(s => s.match_id === mid);
 export function grid(D, mid) {
@@ -34,10 +39,11 @@ export const played = s => s.attended === true || (s.attended == null && s.confi
 export function matchStats(D, mid) {
   const out = {};
   for (const e of D.stats) if (e.match_id === mid) {
-    const o = out[e.player_id] || (out[e.player_id] = { g: 0, a: 0, d: 0, gs: 0, aux: 0 });
+    const o = out[e.player_id] || (out[e.player_id] = { g: 0, a: 0, d: 0, pen: 0, gs: 0, aux: 0 });
     o.g += e.goals;
     o.a += e.assists;
-    o.d += e.saves;
+    o.d += e.saves || 0;
+    o.pen += e.penalties_saved || 0;
     o.gs += e.conceded;
     if (e.source === 'auxiliar') o.aux++;
   }
@@ -47,7 +53,7 @@ export function matchStats(D, mid) {
 /* Tabela de cada jogador dentro do filtro de datas. */
 export function compute(D, filter = () => true) {
   const T = {};
-  const get = id => T[id] || (T[id] = { id, pts: 0, j: 0, v: 0, e: 0, d: 0, g: 0, a: 0, def: 0, gs: 0, sg: 0, gk: 0, cr: 0, faltas: 0, just: 0, hist: [] });
+  const get = id => T[id] || (T[id] = { id, pts: 0, j: 0, v: 0, e: 0, d: 0, g: 0, a: 0, def: 0, pen: 0, gs: 0, sg: 0, gk: 0, cr: 0, mv: 0, faltas: 0, just: 0, hist: [] });
   D.players.forEach(p => get(p.id));
   const ev = [];
   for (const m of D.matches) {
@@ -56,7 +62,7 @@ export function compute(D, filter = () => true) {
     const sc = { azul: m.score_azul ?? 0, vermelho: m.score_vermelho ?? 0 };
     for (const s of slotsOf(D, m.id)) {
       if (played(s)) {
-        const t = get(s.player_id), x = st[s.player_id] || { g: 0, a: 0, d: 0, gs: 0 };
+        const t = get(s.player_id), x = st[s.player_id] || { g: 0, a: 0, d: 0, pen: 0, gs: 0 };
         const mine = sc[s.team], other = sc[s.team === 'azul' ? 'vermelho' : 'azul'];
         const res = mine > other ? 'v' : mine < other ? 'd' : 'e';
         t.j++;
@@ -64,18 +70,22 @@ export function compute(D, filter = () => true) {
         t.g += x.g;
         t.a += x.a;
         t.def += x.d;
-        let p = res === 'v' ? R.vit : res === 'e' ? R.emp : R.der;
-        p += x.g * R.gol + x.a * R.ass + x.d * R.def;
-        if (s.slot === 0) { t.gk++; t.gs += other; if (!other) { t.sg++; p += R.sg; } }
+        t.pen += x.pen;
+        let p = x.g * R.gol + x.a * R.ass + x.pen * R.pen;
+        if (s.slot === 0) { t.gk++; t.gs += other; if (!other) t.sg++; }
         if (m.mvp === s.player_id) { t.cr++; p += R.craque; }
         ev.push({ id: s.player_id, date: m.date, p });
       } else if (s.confirmed && s.attended === false) {
         const t = get(s.player_id);
-        if (s.absence_reason) t.just++; else { t.faltas++; ev.push({ id: s.player_id, date: m.date, p: R.falta }); }
+        if (s.absence_reason) t.just++; else t.faltas++;
       }
     }
   }
-  for (const x of D.puns) if (!x.voided_reason && filter(x.date)) ev.push({ id: x.player_id, date: x.date, p: -Math.abs(x.points) });
+  // votos de MVP recebidos (só votações já apuradas)
+  for (const v of D.votes || []) {
+    const m = D.matches.find(x => x.id === v.match_id);
+    if (m && m.vote_closed && filter(m.date)) get(v.player_id).mv++;
+  }
   ev.sort((a, b) => a.date.localeCompare(b.date)).forEach(e => {
     const t = get(e.id);
     t.pts += e.p;
@@ -86,22 +96,41 @@ export function compute(D, filter = () => true) {
     const n = t.j + t.faltas;
     t.pres = n ? Math.round(100 * t.j / n) : 0;
     t.apr = t.j ? Math.round(100 * (3 * t.v + t.e) / (3 * t.j)) : 0;
+    t.pts = Math.round(t.pts * 10) / 10;
+    t.gsavg = t.gk ? t.gs / t.gk : null;
   });
+  gkIndex(T);
   return T;
+}
+
+/* Índice do melhor goleiro (0 a 100), só para quem jogou pelo menos GK_MIN partidas no gol.
+   Cada critério é comparado com os outros goleiros do mesmo período:
+   média de gols sofridos (menor é melhor) 60%, pênaltis defendidos 20%, votos de MVP 20%. */
+export function gkIndex(T) {
+  const l = Object.values(T).filter(t => t.gk >= GK_MIN);
+  Object.values(T).forEach(t => { t.gki = null; });
+  if (!l.length) return;
+  const avgs = l.map(t => t.gsavg), lo = Math.min(...avgs), hi = Math.max(...avgs);
+  const maxPen = Math.max(...l.map(t => t.pen)), maxMv = Math.max(...l.map(t => t.mv));
+  for (const t of l) {
+    const a = hi > lo ? (hi - t.gsavg) / (hi - lo) : 1, p = maxPen ? t.pen / maxPen : 0, v = maxMv ? t.mv / maxMv : 0;
+    t.gkParts = { media: a, pen: p, votos: v };
+    t.gki = Math.round(1000 * (GK_WEIGHTS.media * a + GK_WEIGHTS.pen * p + GK_WEIGHTS.votos * v)) / 10;
+  }
 }
 
 export const RANKS = {
   pts: { label: 'Geral', key: 'pts', unit: 'pts' },
   g: { label: 'Artilharia', key: 'g', unit: 'gols' },
   a: { label: 'Assistências', key: 'a', unit: 'assist.' },
-  gk: { label: 'Goleiros', key: 'sg', unit: 'sem sofrer' },
+  gk: { label: 'Goleiros', key: 'gki', unit: 'índice' },
   cr: { label: 'Craques', key: 'cr', unit: 'prêmios' },
   pres: { label: 'Presença', key: 'pres', unit: '%' },
 };
 export function order(D, T, k) {
   const key = RANKS[k].key, P = id => D.players.find(p => p.id === id) || {};
-  return D.players.filter(p => p.active).map(p => T[p.id]).filter(t => t && (k !== 'gk' || t.gk) && (k !== 'pres' || t.j + t.faltas))
-    .sort((a, b) => b[key] - a[key] || (k === 'gk' ? b.def - a.def : 0) || (k === 'pres' ? b.j - a.j : 0) || b.pts - a.pts || String(P(a.id).full_name).localeCompare(String(P(b.id).full_name), 'pt-BR'));
+  return D.players.filter(p => p.active).map(p => T[p.id]).filter(t => t && (k !== 'gk' || t.gki != null) && (k !== 'pres' || t.j + t.faltas))
+    .sort((a, b) => b[key] - a[key] || (k === 'gk' ? a.gsavg - b.gsavg : 0) || (k === 'pres' ? b.j - a.j : 0) || b.pts - a.pts || String(P(a.id).full_name).localeCompare(String(P(b.id).full_name), 'pt-BR'));
 }
 
 /* Hall da Family: campeões do mês (empates dividem). */
@@ -113,7 +142,7 @@ export function winners(D, month) {
     let ids;
     if (picks[k]) ids = [picks[k]];
     else {
-      const score = t => k === 'gk' ? (t.gk ? t.sg * 1000 + t.def + 1 / (2 + t.gs) : 0) : k === 'pres' ? (t.j ? t.j * 1000 + t.pres : 0) : k === 'pts' ? (t.j ? t.pts : 0) : t[k];
+      const score = t => k === 'gk' ? (t.gki != null ? t.gki + 1 : 0) : k === 'pres' ? (t.j ? t.j * 1000 + t.pres : 0) : k === 'pts' ? (t.j ? t.pts : 0) : t[k];
       const l = Object.values(T).filter(t => active(t.id) && score(t) > 0), max = Math.max(...l.map(score));
       ids = l.filter(t => score(t) === max).map(t => t.id);
     }

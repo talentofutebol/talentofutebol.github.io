@@ -63,7 +63,7 @@ export async function liveApi() {
       ok(await sb.from('matches').update({ status: 'encerrada', score_azul: r.azul, score_vermelho: r.vermelho, mvp: r.mvp || null }).eq('id', mid));
       for (const a of r.attendance) ok(await sb.from('match_slots').update({ attended: a.attended, absence_reason: a.reason || null }).eq('match_id', mid).eq('player_id', a.player_id));
       ok(await sb.from('stat_entries').delete().eq('match_id', mid).eq('source', 'oficial'));
-      const rows = r.stats.filter(s => s.goals || s.assists || s.saves || s.conceded).map(s => ({ match_id: mid, source: 'oficial', ...s }));
+      const rows = r.stats.filter(s => s.goals || s.assists || s.saves || s.penalties_saved || s.conceded).map(s => ({ match_id: mid, source: 'oficial', ...s }));
       if (rows.length) ok(await sb.from('stat_entries').insert(rows));
     },
     // votação do craque
@@ -155,11 +155,12 @@ function demoData() {
       ids.forEach((pid, slot) => {
         const miss = (k === 4 && team === 'vermelho' && slot === 5) || (k === 6 && team === 'azul' && slot === 4);
         slots.push({ match_id: mid, team, slot, player_id: pid, confirmed: true, attended: !miss, absence_reason: k === 6 && miss ? 'Trabalho (exemplo)' : null });
-        st[pid] = { g: 0, a: 0, d: 0, gs: 0 };
+        st[pid] = { g: 0, a: 0, d: 0, pen: 0, gs: 0 };
       });
       const o = team === 'azul' ? 'vermelho' : 'azul';
       st[ids[0]].gs = sc[o];
       st[ids[0]].d = 2 + Math.floor(r() * 7);
+      st[ids[0]].pen = r() < .3 ? 1 : 0;
       for (let i = 0; i < sc[team]; i++) {
         const s = draw(ids.slice(1), W);
         st[s].g++;
@@ -169,7 +170,7 @@ function demoData() {
     const win = sc.azul > sc.vermelho ? A : sc.vermelho > sc.azul ? V : [...A, ...V];
     const mvp = [...win].sort((a, b) => (st[b].g * 3 + st[b].a * 2) - (st[a].g * 3 + st[a].a * 2))[0];
     matches.push({ id: mid, date, time: '20:00', status: 'encerrada', score_azul: sc.azul, score_vermelho: sc.vermelho, mvp });
-    for (const [pid, x] of Object.entries(st)) if (x.g || x.a || x.d || x.gs) stats.push({ id: id('s'), match_id: mid, player_id: pid, source: 'oficial', goals: x.g, assists: x.a, saves: x.d, conceded: x.gs });
+    for (const [pid, x] of Object.entries(st)) if (x.g || x.a || x.d || x.pen || x.gs) stats.push({ id: id('s'), match_id: mid, player_id: pid, source: 'oficial', goals: x.g, assists: x.a, saves: x.d, penalties_saved: x.pen, conceded: x.gs });
   });
   // votação do craque (exemplo): m6 já apurada, m7 aberta
   matches.forEach(m => { m.vote_closed = m.id !== 'm7'; m.vote_until = m.id === 'm7' ? new Date(Date.now() + 18 * 36e5).toISOString() : null; });
@@ -226,7 +227,7 @@ export function demoApi() {
       Object.assign(m, { status: 'encerrada', score_azul: r.azul, score_vermelho: r.vermelho, mvp: r.mvp || null });
       for (const a of r.attendance) Object.assign(D.slots.find(s => s.match_id === mid && s.player_id === a.player_id), { attended: a.attended, absence_reason: a.reason || null });
       D.stats = D.stats.filter(s => !(s.match_id === mid && s.source === 'oficial'));
-      r.stats.filter(s => s.goals || s.assists || s.saves || s.conceded).forEach(s => D.stats.push({ id: id('s'), match_id: mid, source: 'oficial', ...s }));
+      r.stats.filter(s => s.goals || s.assists || s.saves || s.penalties_saved || s.conceded).forEach(s => D.stats.push({ id: id('s'), match_id: mid, source: 'oficial', ...s }));
     },
     async vote(mid, pid) {
       const m = D.matches.find(x => x.id === mid), me = D.players.find(p => p.user_id === uid);

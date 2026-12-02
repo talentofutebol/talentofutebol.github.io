@@ -1368,3 +1368,18 @@ main.enter .cols>div:last-child>* { animation-delay: .1s; }
 .vote-bar i { height: 8px; border-radius: 99px; background: var(--surface-2); position: relative; overflow: hidden; }
 .vote-bar i::after { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--p); border-radius: inherit; background: var(--amarelo); animation: grow .8s var(--ease) both; }
 @media (prefers-reduced-motion:reduce) { .vote-win, .vote-bar i::after { animation: none; } }
+
+/* como pontua */
+.rules { margin: 0; padding-left: 1.1rem; display: grid; gap: 6px; }
+.weights { display: grid; gap: 10px; margin: 10px 0; }
+.weight { display: grid; grid-template-columns: minmax(0, 1fr) 30% auto; align-items: center; gap: 10px; }
+.weight span { display: grid; } .weight small { color: var(--muted); font-size: .8rem; }
+.weight i { height: 10px; border-radius: 99px; background: var(--surface-2); position: relative; overflow: hidden; }
+.weight i::after { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--p); border-radius: inherit; background: var(--amarelo); animation: grow .8s var(--ease) both; }
+.table-wrap { overflow-x: auto; margin: 0 -4px; }
+.gk-table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+.gk-table th { text-align: left; font-size: .75rem; color: var(--muted); font-weight: 600; padding: 6px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.gk-table td { padding: 8px; border-bottom: 1px solid var(--line-soft); white-space: nowrap; }
+.gk-table td a { color: inherit; font-weight: 600; }
+.gk-table td:last-child b { color: var(--amarelo-ink); }
+@media (prefers-reduced-motion:reduce) { .weight i::after { animation: none; } }

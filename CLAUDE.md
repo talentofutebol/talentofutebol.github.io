@@ -10,7 +10,10 @@ Site do futebol semanal (Fut 7, Azul × Vermelho) do Daniel, que é o Diretor. F
 - Demonstração sem conta: abra o site com `?demo`.
 
 ## Regras que não podem quebrar
-- Não remover funções, não mudar regras de pontuação nem permissões, e nunca apagar dados reais.
+- Não remover funções, não mudar regras de pontuação nem permissões sem o Daniel pedir, e nunca apagar dados reais.
+- Pontuação (definida pelo Daniel em 02/12/2026, em `logic.js`): gol +0,5, assistência +1,0, MVP da partida +1,5, pênalti defendido (goleiro) +2,0. Vitória, empate, derrota, cartões, faltas e punições não contam pontos. Goleiro = vaga GOL da partida.
+- Melhor goleiro (`gkIndex`): mínimo de 3 partidas no gol; índice 0–100 = 60% média de gols sofridos (menor é melhor) + 20% pênaltis defendidos + 20% votos de MVP recebidos, cada critério normalizado entre os goleiros do período. A página "Como pontua" (`#regras`) explica tudo isso.
+- Goleiros: a estatística de defesas (`saves`) saiu da tela e foi trocada por pênaltis defendidos (`penalties_saved`); a coluna antiga continua no banco.
 - Cargos: Diretor (só o Daniel), Co-Diretor (quase tudo, mas não mexe em cargos nem no Diretor) e Auxiliar (só adiciona jogadores e estatísticas; não edita nem apaga). As permissões valem no banco (RLS e triggers), não só na tela.
 - Diretor e Co-Diretor podem colocar, trocar, confirmar e tirar a presença de qualquer jogador nas partidas agendadas.
 - Partidas podem ser em qualquer dia da semana: nada de "quarta-feira" fixo.
