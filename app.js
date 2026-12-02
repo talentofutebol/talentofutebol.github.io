@@ -1,6 +1,6 @@
-import { liveApi, demoApi } from './api.js?v=10';
+import { liveApi, demoApi } from './api.js?v=11';
 import { POS, POSAB, SLOT_AB, SLOT_NAME, TEAM, ROLE, DEF_RULES, RULE_NAMES, RANKS, HALL, esc, today, fdate, fmonth, hhmm, first, okPhoto,
-  rulesFor, slotsOf, grid, played, matchStats, compute, order, winners, photoFromFile } from './logic.js?v=10';
+  rulesFor, slotsOf, grid, played, matchStats, compute, order, winners, photoFromFile } from './logic.js?v=11';
 
 /* ---------- ícones (traço único, estilo Lucide) ---------- */
 const P = {
@@ -368,24 +368,32 @@ function sheet() {
 /* ---------- entrar / criar conta ---------- */
 function authView(err = '') {
   const up = S.authMode === 'up';
-  return `<div class="auth"><form class="auth-box" data-form="auth" novalidate>
-    <div class="auth-title"><img class="logo-art" src="logo.jpg" alt="Futebol da Galera"><h1>Talento <b>Futebol</b></h1><p>Acabou o “eu joguei bem”. Agora tem número para provar!</p></div>
-    <div class="seg" role="group" aria-label="Entrar ou criar conta" style="justify-content:stretch"><button type="button" data-act="authmode" data-id="in" aria-pressed="${!up}" style="flex:1">Entrar</button><button type="button" data-act="authmode" data-id="up" aria-pressed="${up}" style="flex:1">Criar conta</button></div>
-    <section class="panel">
+  const mini = (cls, n, pos, name, d) => `<div class="mc ${cls}" style="--d:${d}s"><b>${n}</b><small>${pos}</small><i>${cls === 'free' ? '' : ic('person')}</i><u>${name}</u></div>`;
+  return `<div class="auth">
+    <section class="auth-hero" aria-hidden="true">
+      <div class="ah-pitch"><span class="ah-line"></span><span class="ah-circle"></span><span class="ah-box t"></span><span class="ah-box b"></span><span class="ah-ball"></span></div>
+      <div class="ah-cards">${mini('vm', 88, 'GOL', 'Rafa', 0)}${mini('az', 91, 'ATA', 'Você?', .6)}${mini('free', '', 'MEI', 'Livre', 1.2)}</div>
+    </section>
+    <form class="auth-box" data-form="auth" novalidate>
+    <div class="auth-title"><img class="logo-art" src="logo.jpg" alt="Futebol da Galera"><h1>Talento <b>Futebol</b></h1><p>Acabou o “eu joguei bem”. Agora tem número para provar!</p>
+      <ul class="ah-chips"><li>${ic('cal')}Escalação</li><li>${ic('check')}Presença</li><li>${ic('chart')}Ranking</li></ul></div>
+    <div class="seg auth-seg" role="group" aria-label="Entrar ou criar conta"><span class="seg-pill" style="transform:translateX(${up ? '100%' : '0'})"></span><button type="button" data-act="authmode" data-id="in" aria-pressed="${!up}">Entrar</button><button type="button" data-act="authmode" data-id="up" aria-pressed="${up}">Criar conta</button></div>
+    <section class="panel auth-panel">
       ${up ? `<label class="field"><span>Nome completo</span><input id="u_name" autocomplete="name" maxlength="60" required></label><label class="field"><span>Posição em que costuma jogar</span>${posSel('u_pos', 'Meio-campo')}</label>` : ''}
       <label class="field"><span>E-mail</span><input id="u_email" type="email" autocomplete="email" inputmode="email" required></label>
       <label class="field"><span>Senha${up ? ' (mínimo 6 caracteres)' : ''}</span><input id="u_pass" type="password" autocomplete="${up ? 'new-password' : 'current-password'}" minlength="6" required></label>
       ${err ? `<p class="err" role="alert">${esc(err)}</p>` : ''}
-      <button class="btn primary big block" type="submit">${up ? 'Criar conta e entrar' : 'Entrar'}</button>
+      <button class="btn primary big block shine" type="submit">${up ? 'Criar conta e entrar' : 'Entrar'}</button>
       ${up ? '<p class="muted small">O acesso é liberado na hora. Você entra como Jogador.</p>' : ''}
     </section>
-    <button type="button" class="btn ghost" data-act="demo">${ic('play')}Ver demonstração sem conta</button>
-    <button type="button" class="btn ghost" data-act="theme">${ic(isDark() ? 'sun' : 'moon')}${isDark() ? 'Modo claro' : 'Modo noturno'}</button></form></div>`;
+    <div class="auth-foot"><button type="button" class="btn ghost" data-act="demo">${ic('play')}Ver demonstração</button>
+    <button type="button" class="btn ghost" data-act="theme">${ic(isDark() ? 'sun' : 'moon')}${isDark() ? 'Modo claro' : 'Modo noturno'}</button></div></form></div>`;
 }
 
 /* ---------- render ---------- */
 function render() {
   if (!S.api) return;
+  document.body.classList.toggle('is-auth', !S.uid || !S.D);
   if (!S.uid) { root().innerHTML = authView(S.authErr); return; }
   if (!S.D) { root().innerHTML = S.loadErr ? `<div class="auth"><div class="auth-box"><div class="auth-title"><img class="logo-art" src="logo.jpg" alt="Futebol da Galera"><h1>Talento <b>Futebol</b></h1><p>${esc(S.loadErr)}</p></div><button class="btn primary" onclick="location.reload()">Recarregar</button><button class="btn ghost" data-act="signout">Sair da conta</button></div></div>` : `<main><div class="skeleton"></div><div class="skeleton"></div></main>`; return; }
   const [v, ...rest] = S.route.split('-'), id = rest.join('-');
