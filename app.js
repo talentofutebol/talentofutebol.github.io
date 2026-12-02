@@ -1,6 +1,6 @@
-import { liveApi, demoApi } from './api.js?v=12';
+import { liveApi, demoApi } from './api.js?v=13';
 import { POS, POSAB, SLOT_AB, SLOT_NAME, TEAM, ROLE, DEF_RULES, RULE_NAMES, RANKS, HALL, esc, today, fdate, fmonth, hhmm, first, okPhoto,
-  rulesFor, slotsOf, grid, played, matchStats, compute, order, winners, photoFromFile } from './logic.js?v=12';
+  rulesFor, slotsOf, grid, played, matchStats, compute, order, winners, photoFromFile } from './logic.js?v=13';
 
 /* ---------- ícones (traço único, estilo Lucide) ---------- */
 const P = {
@@ -23,8 +23,8 @@ const SIL = '<svg viewBox="0 0 40 40" aria-hidden="true" style="width:80%;height
 
 /* ---------- tema claro/noturno ---------- */
 const isDark = () => document.documentElement.dataset.theme === 'dark';
-function setTheme(t) { document.documentElement.dataset.theme = t; const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = t === 'dark' ? '#000000' : '#ffc61a'; try { localStorage.setItem('tema', t); } catch {} }
-(() => { let t = null; try { t = localStorage.getItem('tema'); } catch {} setTheme(t || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')); })();
+function setTheme(t) { document.documentElement.dataset.theme = t; const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = t === 'dark' ? '#07090a' : '#0b0d0c'; try { localStorage.setItem('tema', t); } catch {} }
+(() => { let t = null; try { t = localStorage.getItem('tema'); } catch {} setTheme(t || 'dark'); })();
 
 /* ---------- estado ---------- */
 const S = { api: null, D: null, uid: null, route: 'inicio', ui: { rank: 'pts', statSort: 'pts', season: null, jm: null, menu: null, drawer: false, sheet: false, sheetEdit: false, form: null }, seen: new Set(), lastConf: {}, authMode: 'in' };
@@ -65,12 +65,12 @@ function frame(body) {
   const link = ([k, n, i]) => `<a href="#${k}" data-go="${k}" ${cur(k) ? 'aria-current="page"' : ''}>${ic(i)}${n}</a>`;
   const extra = [['estatisticas', 'Estatísticas', 'chart'], ['elenco', 'Elenco', 'users'], ['hall', 'Hall da Family', 'trophy'], ['diretoria', isAux() ? 'Painel do Auxiliar' : 'Diretoria', 'shield']];
   return `<header class="top"><button class="icon-btn" data-act="drawer" aria-label="Abrir menu" aria-expanded="${S.ui.drawer}">${ic('menu')}</button>
-    <span class="brand"><img src="personagem-rosto.svg" alt="">Talento <b>Futebol</b></span>
+    <span class="brand"><img src="icon.png" alt="">Talento <b>Futebol</b></span>
     <button class="icon-btn moon" data-act="theme" aria-label="${isDark() ? 'Usar modo claro' : 'Usar modo noturno'}">${ic(isDark() ? 'sun' : 'moon')}</button>
     <button class="me" data-act="sheet" aria-label="Meu perfil">${me && okPhoto(me.photo) ? `<img src="${me.photo}" alt="">` : me ? esc(me.full_name.slice(0, 2).toUpperCase()) : ic('person')}</button></header>
   ${S.ui.drawer ? '<div class="drawer-scrim" data-act="drawer"></div>' : ''}
   <nav class="drawer ${S.ui.drawer ? 'open' : ''}" aria-label="Menu">
-    <div class="head"><span class="brand"><img src="personagem-rosto.svg" alt="">Talento <b>Futebol</b></span><button class="icon-btn close" data-act="drawer" aria-label="Fechar menu">${ic('x')}</button></div>
+    <div class="head"><img class="drawer-logo" src="logo.jpg" alt="Futebol da Galera · Talento Futebol"><button class="icon-btn close" data-act="drawer" aria-label="Fechar menu">${ic('x')}</button></div>
     ${NAV.map(link).join('')}<hr>${extra.map(link).join('')}<hr>
     <button class="nav" data-act="sheet">${ic('person')}Meu perfil</button>
     <button class="theme-toggle" role="switch" aria-checked="${isDark()}" data-act="theme">${ic('moon')}Modo noturno<span class="sw" aria-hidden="true"></span></button>
@@ -161,13 +161,20 @@ function matchSummary(m) { const rows = slotsOf(S.D, m.id), conf = rows.filter(s
 
 /* ---------- telas ---------- */
 const V = {};
+function countdown(m) {
+  const ms = new Date(m.date + 'T' + hhmm(m.time) + ':00') - Date.now();
+  if (ms <= -2 * 36e5) return 'Hoje';
+  if (ms <= 0) return 'Rolando agora';
+  const d = Math.floor(ms / 864e5), h = Math.floor(ms % 864e5 / 36e5), mi = Math.floor(ms % 36e5 / 6e4);
+  return d ? `Faltam ${d}d ${h}h` : h ? `Faltam ${h}h ${mi}min` : `Faltam ${mi}min`;
+}
 V.inicio = () => {
   const ms = sorted(), nx = upcoming()[0], last = ms.filter(m => m.status === 'encerrada').pop(), me = myPlayer();
   let L = `<header class="hello"><h1>Talento <i>Futebol</i></h1><p>Acabou o “eu joguei bem”. Agora tem número para provar!</p></header>`;
   if (nx) {
     const rows = slotsOf(S.D, nx.id), c = rows.filter(s => s.confirmed).length, mine = me && rows.find(s => s.player_id === me.id);
     const stt = myStatus(nx);
-    L += `<section class="panel next"><h3>Próxima partida</h3><div class="when">${fdate(nx.date)}<small>${hhmm(nx.time)} · Fut 7 · Azul × Vermelho</small></div>${stt ? `<p class="status ${stt.k}">${stt.k === 'ok' ? ic('check') : ''}${esc(stt.t)}</p>` : ''}
+    L += `<section class="panel next"><div class="next-top"><h3>Próxima partida</h3><span class="live"><i></i>${countdown(nx)}</span></div><div class="when">${fdate(nx.date)}<small>${hhmm(nx.time)} · Fut 7 · Azul × Vermelho</small></div><div class="meter" role="img" aria-label="${c} de 14 vagas confirmadas"><i style="--p:${Math.round(c / 14 * 100)}%"></i><span>${c}/14 confirmados</span></div>${stt ? `<p class="status ${stt.k}">${stt.k === 'ok' ? ic('check') : ''}${esc(stt.t)}</p>` : ''}
       <div class="counts"><div><b class="num">${c}</b><span><i class="dot" style="background:var(--ok)"></i>Confirmados</span></div><div><b class="num">${rows.length - c}</b><span><i class="dot" style="background:var(--ouro)"></i>A confirmar</span></div><div><b class="num">${14 - rows.length}</b><span><i class="dot" style="background:var(--muted)"></i>Vagas livres</span></div></div>
       <button class="btn big ${mine && mine.confirmed ? 'done' : 'primary'} block" data-act="gojm" data-id="${esc(nx.id)}">${mine && mine.confirmed ? ic('check') + 'Presença confirmada' : mine ? 'Confirmar presença' : 'Escolher vaga'}</button></section>`;
   } else L += `<section class="panel next"><h3>Próxima partida</h3><div class="when">A definir<small>Nenhuma partida marcada ainda</small></div>${isAdmin() ? `<button class="btn primary block" data-act="newmatch">${ic('plus')}Marcar partida</button>` : '<p class="muted">A Diretoria ainda vai marcar.</p>'}</section>`;
@@ -368,7 +375,7 @@ function sheet() {
 /* ---------- entrar / criar conta ---------- */
 function authView(err = '') {
   const up = S.authMode === 'up';
-  const mini = (cls, n, pos, name, d) => `<div class="mc ${cls}" style="--d:${d}s"><b>${n}</b><small>${pos}</small><i>${cls === 'free' ? '' : cls.includes('you') ? '<img src="personagem-rosto.svg" alt="">' : ic('person')}</i><u>${name}</u></div>`;
+  const mini = (cls, n, pos, name, d) => `<div class="mc ${cls}" style="--d:${d}s"><b>${n}</b><small>${pos}</small><i>${cls === 'free' ? '' : cls.includes('you') ? '<img src="icon.png" alt="">' : ic('person')}</i><u>${name}</u></div>`;
   return `<div class="auth">
     <section class="auth-hero" aria-hidden="true">
       <div class="ah-pitch"><span class="ah-line"></span><span class="ah-circle"></span><span class="ah-box t"></span><span class="ah-box b"></span><span class="ah-ball"></span></div>
@@ -400,6 +407,7 @@ function render() {
   const html = (V[v] || V.inicio)(id);
   const keep = document.activeElement && document.activeElement.id, y = scrollY;
   root().innerHTML = frame(html);
+  if (S.prevRoute !== S.route) { const mn = document.getElementById('main'); if (mn) mn.classList.add('enter'); S.prevRoute = S.route; }
   if (keep && document.getElementById(keep)) document.getElementById(keep).focus({ preventScroll: true });
   scrollTo(0, y);
 }
