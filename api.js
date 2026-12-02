@@ -13,7 +13,7 @@ export async function liveApi() {
   const api = {
     demo: false,
     async session() { const { data } = await sb.auth.getSession(); uid = data.session?.user?.id || null; return uid; },
-    onAuth(cb) { sb.auth.onAuthStateChange((_e, s) => { uid = s?.user?.id || null; cb(uid); }); },
+    onAuth(cb) { sb.auth.onAuthStateChange((_e, s) => { uid = s?.user?.id || null; setTimeout(() => cb(uid), 0); }); },
     async signIn(email, password) { const { error } = await sb.auth.signInWithPassword({ email, password }); if (error) fail({ message: /invalid/i.test(error.message) ? 'E-mail ou senha incorretos.' : error.message }); },
     async signUp({ email, password, full_name, position }) {
       const r = await fetch(`${SUPABASE_URL}/functions/v1/cadastro`, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY }, body: JSON.stringify({ email, password, full_name, position }) });

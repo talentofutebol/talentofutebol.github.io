@@ -1,6 +1,6 @@
-import { liveApi, demoApi } from './api.js';
+import { liveApi, demoApi } from './api.js?v=3';
 import { POS, POSAB, SLOT_AB, SLOT_NAME, TEAM, ROLE, DEF_RULES, RULE_NAMES, RANKS, HALL, esc, today, fdate, fmonth, hhmm, first, okPhoto, nextWednesday,
-  rulesFor, slotsOf, grid, played, matchStats, compute, order, winners, photoFromFile } from './logic.js';
+  rulesFor, slotsOf, grid, played, matchStats, compute, order, winners, photoFromFile } from './logic.js?v=3';
 
 /* ---------- ícones (traço único, estilo Lucide) ---------- */
 const P = {
@@ -42,7 +42,7 @@ function toast(t) { const e = $('#toast'); e.textContent = t; e.hidden = false; 
 const say = e => toast(e && e.code === '23505' ? 'Essa vaga acabou de ser ocupada. Escolha outra.' : e && /row-level|permission|policy/i.test(e.message) ? 'Seu cargo não permite essa ação.' : e && e.message && e.message.length < 120 ? e.message : 'Não foi possível salvar. Confira a conexão.');
 
 async function reload() {
-  try { const D = await S.api.load(false); S.D = D; if (isAdmin()) S.D.log = (await S.api.load(true)).log; S.loadErr = ''; }
+  try { const D = await Promise.race([S.api.load(false), new Promise((_, no) => setTimeout(() => no(new Error('tempo')), 15000))]); S.D = D; if (isAdmin()) S.D.log = (await S.api.load(true)).log; S.loadErr = ''; }
   catch (e) { console.error(e); S.loadErr = 'Não foi possível carregar os dados. Confira a internet e recarregue a página.'; }
   render();
 }
