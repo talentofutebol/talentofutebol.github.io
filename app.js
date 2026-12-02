@@ -1,7 +1,7 @@
-import { liveApi, demoApi } from './api.js?v=20';
-import { MASCOT } from './mascot.js?v=20';
+import { liveApi, demoApi } from './api.js?v=21';
+import { MASCOT } from './mascot.js?v=21';
 import { POS, POSAB, SLOT_AB, SLOT_NAME, TEAM, ROLE, DEF_RULES, RULE_NAMES, RANKS, HALL, esc, today, fdate, fmonth, hhmm, first, okPhoto,
-  rulesFor, slotsOf, grid, played, matchStats, compute, order, winners, photoFromFile } from './logic.js?v=20';
+  rulesFor, slotsOf, grid, played, matchStats, compute, order, winners, photoFromFile } from './logic.js?v=21';
 
 /* ---------- ícones (traço único, estilo Lucide) ---------- */
 const P = {
@@ -111,7 +111,8 @@ function cardHTML(m, team, slot, row, T, flip) {
   const sp = team + slot, adm = isAdmin() && m.status === 'agendada', me = myPlayer();
   if (!row) {
     if (m.status === 'encerrada') return '';
-    return `<button class="card free ${team}" data-act="pick" data-id="${esc(m.id)}" data-team="${team}" data-slot="${slot}" aria-label="Vaga livre: ${TEAM[team]}, ${SLOT_NAME[slot]}">
+    const fsel = S.ui.menu && S.ui.menu.m === m.id && S.ui.menu.sp === sp;
+    return `<button class="card free ${team}${fsel ? ' selected' : ''}" ${adm ? `data-act="cardmenu" data-id="${esc(m.id)}" data-sp="${sp}"` : `data-act="pick" data-id="${esc(m.id)}" data-team="${team}" data-slot="${slot}"`} aria-label="Vaga livre: ${TEAM[team]}, ${SLOT_NAME[slot]}${adm ? ': abrir opções' : ''}">
       <div class="shield"><div class="face"><span class="rt"><b></b><span>${SLOT_AB[slot]}</span></span><span class="ph">${ic('plus')}</span><span class="nm">Livre</span></div></div></button>`;
   }
   const p = player(row.player_id), t = T[p.id] || { pts: 0 }, conf = m.status === 'encerrada' ? played(row) : row.confirmed, hold = m.status === 'agendada' && !row.confirmed;
@@ -141,10 +142,16 @@ function pitch(m) {
 }
 function cardMenu(m) {
   if (!isAdmin() || !S.ui.menu || S.ui.menu.m !== m.id || m.status !== 'agendada') return '';
-  const sp = S.ui.menu.sp, team = sp.replace(/\d/, ''), slot = +sp.slice(-1), row = grid(S.D, m.id)[team][slot]; if (!row) return '';
-  const p = player(row.player_id), me = myPlayer();
-  return `<div class="sheet-inline" role="dialog" aria-label="Opções da vaga"><div class="row"><span class="grow"><b>${TEAM[team]} · ${SLOT_NAME[slot]}</b><br><small class="muted">${esc(p.full_name)} · ${row.confirmed ? 'presença confirmada' : 'ainda não confirmou'}</small></span><button class="icon-btn" data-act="menuclose" aria-label="Fechar">${ic('x')}</button></div>
-    <div class="wrap">${me && me.id !== p.id ? `<button class="btn primary sm" data-act="takespot" data-id="${esc(m.id)}">Colocar eu aqui</button>` : ''}<button class="btn sm" data-act="admconfirm" data-id="${esc(m.id)}" data-p="${esc(p.id)}" data-v="${row.confirmed ? '0' : '1'}">${row.confirmed ? 'Desmarcar' : 'Confirmar'} presença de ${esc(first(p.full_name))}</button><button class="btn danger sm" data-act="admrelease" data-id="${esc(m.id)}" data-p="${esc(p.id)}">Liberar esta vaga</button></div></div>`;
+  const sp = S.ui.menu.sp, team = sp.replace(/\d/, ''), slot = +sp.slice(-1), g = grid(S.D, m.id), row = g[team][slot];
+  const p = row && player(row.player_id), me = myPlayer(), rows = slotsOf(S.D, m.id);
+  const where = pid => { const r = rows.find(x => x.player_id === pid); return r ? ` (está em ${TEAM[r.team]} · ${SLOT_NAME[r.slot]})` : ''; };
+  const opts = S.D.players.filter(x => x.active && (!p || x.id !== p.id)).sort((a, b) => a.full_name.localeCompare(b.full_name, 'pt-BR'))
+    .map(x => `<option value="${esc(x.id)}">${esc(x.full_name)}${where(x.id)}</option>`).join('');
+  const head = `<div class="row"><span class="grow"><b>${TEAM[team]} · ${SLOT_NAME[slot]}</b><br><small class="muted">${p ? `${esc(p.full_name)} · ${row.confirmed ? 'presença confirmada' : 'ainda não confirmou'}` : 'Vaga livre'}</small></span><button class="icon-btn" data-act="menuclose" aria-label="Fechar">${ic('x')}</button></div>`;
+  const cur = p ? `<div class="wrap"><button class="btn ${row.confirmed ? '' : 'primary '}sm" data-act="admconfirm" data-id="${esc(m.id)}" data-p="${esc(p.id)}" data-v="${row.confirmed ? '0' : '1'}">${row.confirmed ? 'Tirar presença' : 'Confirmar presença'} de ${esc(first(p.full_name))}</button><button class="btn danger sm" data-act="admrelease" data-id="${esc(m.id)}" data-p="${esc(p.id)}">Tirar da vaga</button></div>` : '';
+  const put = opts ? `<label class="field"><span>${p ? 'Trocar por outro jogador' : 'Colocar jogador nesta vaga'}</span><select id="adm_p">${opts}</select></label>
+    <div class="wrap"><button class="btn primary sm" data-act="admplace" data-id="${esc(m.id)}" data-c="1">Colocar com presença confirmada</button><button class="btn sm" data-act="admplace" data-id="${esc(m.id)}" data-c="0">Colocar sem confirmar</button>${me && (!p || me.id !== p.id) ? `<button class="btn ghost sm" data-act="takespot" data-id="${esc(m.id)}">Colocar eu aqui</button>` : ''}</div>` : '';
+  return `<div class="sheet-inline" role="dialog" aria-label="Opções da vaga">${head}${cur}${put}</div>`;
 }
 function rsvpBox(m) {
   const me = myPlayer(), rows = slotsOf(S.D, m.id), mine = me && rows.find(s => s.player_id === me.id), free = 14 - rows.length;
@@ -441,6 +448,8 @@ const A = {
   async release(b) { await run(() => S.api.release(b.dataset.id, myPlayer().id), 'Vaga liberada.'); },
   async takespot(b) { const sp = S.ui.menu.sp, team = sp.replace(/\d/, ''), slot = +sp.slice(-1); S.ui.menu = null; await run(() => S.api.place(b.dataset.id, team, slot, myPlayer().id), 'Você está na vaga. Agora confirme.'); },
   async admconfirm(b) { await run(() => S.api.confirm(b.dataset.id, b.dataset.p, b.dataset.v === '1'), b.dataset.v === '1' ? 'Presença confirmada.' : 'Presença desmarcada.'); },
+  async admplace(b) { const pid = val('#adm_p'); if (!pid) return toast('Escolha o jogador.'); const sp = S.ui.menu.sp, team = sp.replace(/\d/, ''), slot = +sp.slice(-1), c = b.dataset.c === '1', nm = first(player(pid).full_name); S.ui.menu = null;
+    await run(async () => { await S.api.place(b.dataset.id, team, slot, pid); if (c) await S.api.confirm(b.dataset.id, pid, true); }, `${nm} em ${TEAM[team]} · ${SLOT_NAME[slot]}${c ? ', com presença confirmada.' : '. Falta confirmar.'}`); },
   async admrelease(b) { S.ui.menu = null; await run(() => S.api.release(b.dataset.id, b.dataset.p), 'Vaga liberada.'); },
   openresult(b) { S.ui.form = 'result-' + b.dataset.id; render(); },
   async saveresult(b) { const mid = b.dataset.id, attendance = [], stats = [];
