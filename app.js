@@ -1,6 +1,6 @@
-import { liveApi, demoApi } from './api.js?v=15';
+import { liveApi, demoApi } from './api.js?v=16';
 import { POS, POSAB, SLOT_AB, SLOT_NAME, TEAM, ROLE, DEF_RULES, RULE_NAMES, RANKS, HALL, esc, today, fdate, fmonth, hhmm, first, okPhoto,
-  rulesFor, slotsOf, grid, played, matchStats, compute, order, winners, photoFromFile } from './logic.js?v=15';
+  rulesFor, slotsOf, grid, played, matchStats, compute, order, winners, photoFromFile } from './logic.js?v=16';
 
 /* ---------- ícones (traço único, estilo Lucide) ---------- */
 const P = {
