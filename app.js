@@ -1,12 +1,12 @@
 // Talento Futebol — app (telas, ações e renderização).
 // Mapa do arquivo: ícones → tema → estado e auxiliares → rotas → moldura (topo, menu, barra) →
 // ranking → campo e cartinhas → telas (V.*) → formulários → Diretoria → perfil → entrar → render → ações (A.*) → eventos → início.
-import { liveApi, demoApi } from './api.js?v=30';
-import { MASCOT } from './mascot.js?v=30';
+import { liveApi, demoApi } from './api.js?v=31';
+import { MASCOT } from './mascot.js?v=31';
 import {
   POS, POSAB, SLOT_AB, SLOT_NAME, TEAM, ROLE, DEF_RULES, RULE_NAMES, GK_WEIGHTS, GK_MIN, RANKS, HALL, esc, today, fdate, fmonth, hhmm, first, okPhoto,
   rulesFor, slotsOf, grid, benchOf, fieldOf, played, matchStats, compute, order, winners, photoFromFile
-} from './logic.js?v=30';
+} from './logic.js?v=31';
 
 /* ---------- ícones (traço único, estilo Lucide) ---------- */
 const P = {
@@ -192,12 +192,12 @@ function pitch(m) {
     return html ? `<div class="spot ${anim ? 'enter' : ''}" style="left:${x}%;top:${y}%;--d:${(slot * .05 + (team === 'vermelho' ? .03 : 0)).toFixed(2)}s;--from:${team === 'azul' ? '' : '-'}${Math.round(Math.abs(y - 50) * 2)}cqw">${html}</div>` : '';
   };
   const W = 'rgba(255,255,255,.85)';
-  return `<section class="panel"><div class="pitch-head"><span class="t-vermelho">Vermelho ${c('vermelho')}/${n('vermelho')}</span>${m.status === 'encerrada' ? `<span class="num">${m.score_azul ?? 0} × ${m.score_vermelho ?? 0}</span>` : ''}<span class="t-azul">Azul ${c('azul')}/${n('azul')}</span></div>
-  <div class="pitch" role="group" aria-label="Escalação no campo">
+  return `<section class="panel pitch-panel"><div class="pitch-head"><span class="t-vermelho">Vermelho ${c('vermelho')}/${n('vermelho')}</span>${m.status === 'encerrada' ? `<span class="num">${m.score_azul ?? 0} × ${m.score_vermelho ?? 0}</span>` : ''}<span class="t-azul">Azul ${c('azul')}/${n('azul')}</span></div>
+  <div class="field-wrap"><div class="pitch" role="group" aria-label="Escalação no campo">
     <svg class="lines" viewBox="0 0 100 200" preserveAspectRatio="none" aria-hidden="true"><g fill="none" stroke="${W}" stroke-width="1.5">${['<rect x="3" y="3" width="94" height="194"/>', '<line x1="3" y1="100" x2="97" y2="100"/>', '<circle cx="50" cy="100" r="13"/>', '<rect x="22" y="3" width="56" height="28"/>', '<rect x="37" y="3" width="26" height="10"/>', '<rect x="22" y="169" width="56" height="28"/>', '<rect x="37" y="187" width="26" height="10"/>', '<path d="M40 31a11 11 0 0 0 20 0M40 169a11 11 0 0 1 20 0"/>'].map(s => s.replace('/>', ' vector-effect="non-scaling-stroke"/>')).join('')}</g></svg>
     <span class="ball"></span><span class="side v">VERMELHO</span><span class="side a">AZUL</span>
     ${[0, 1, 2, 3, 4, 5, 6].map(i => put('vermelho', i)).join('')}${[0, 1, 2, 3, 4, 5, 6].map(i => put('azul', i)).join('')}
-  </div>${benchHTML(m, T)}${cardMenu(m)}${benchMenu(m)}</section>`;
+  </div>${benchHTML(m, T)}</div>${cardMenu(m)}${benchMenu(m)}</section>`;
 }
 function cardMenu(m) {
   if (!isAdmin() || !S.ui.menu || S.ui.menu.m !== m.id || m.status !== 'agendada') return '';
@@ -230,9 +230,9 @@ function benchHTML(m, T) {
       <span class="ph">${okPhoto(p.photo) ? `<img src="${p.photo}" alt="">` : esc(p.full_name.slice(0, 2).toUpperCase())}</span><span class="nm">${esc(p.nickname || first(p.full_name))}</span></div></div>
       ${me && me.id === p.id ? '<span class="you">VOCÊ</span>' : ''}</button><span class="bench-n">Reserva ${i + 1}</span></div>`;
   }).join('');
-  return `<div class="bench" role="group" aria-label="Banco de reservas"><div class="bench-head"><b>${ic('users')}Banco de reservas</b><small>${b.length ? `${b.length} na ordem de chegada` : 'vazio'}</small></div>
-    ${b.length ? `<div class="bench-row">${cards}</div>` : '<p class="muted small">Quando as 14 vagas encherem, quem confirmar depois entra aqui, na ordem de chegada.</p>'}
-    ${m.status === 'agendada' ? '<p class="muted small">Quem confirma primeiro começa jogando, mas a escalação é livre: dá para trocar e substituir a qualquer momento.</p>' : ''}</div>`;
+  return `<div class="bench" role="group" aria-label="Banco de reservas"><div class="dugout"><span class="dugout-plate">${ic('users')}Banco <small>${b.length ? `${b.length} na ordem de chegada` : 'vazio'}</small></span>
+    ${b.length ? `<div class="bench-row">${cards}</div>` : '<p class="bench-empty">Quando as 14 vagas encherem, quem confirmar depois senta aqui.</p>'}</div>
+    ${m.status === 'agendada' && b.length ? '<p class="muted small bench-note">Quem confirma primeiro começa jogando, mas a escalação é livre: dá para trocar e substituir a qualquer momento.</p>' : ''}</div>`;
 }
 function benchMenu(m) {
   if (!isAdmin() || !S.ui.bmenu || S.ui.bmenu.m !== m.id || m.status !== 'agendada') return '';
