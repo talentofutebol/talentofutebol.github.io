@@ -1,12 +1,12 @@
 // Talento Futebol — app (telas, ações e renderização).
 // Mapa do arquivo: ícones → tema → estado e auxiliares → rotas → moldura (topo, menu, barra) →
 // ranking → campo e cartinhas → telas (V.*) → formulários → Diretoria → perfil → entrar → render → ações (A.*) → eventos → início.
-import { liveApi, demoApi } from './api.js?v=31';
-import { MASCOT } from './mascot.js?v=31';
+import { liveApi, demoApi } from './api.js?v=32';
+import { MASCOT } from './mascot.js?v=32';
 import {
-  POS, POSAB, SLOT_AB, SLOT_NAME, TEAM, ROLE, DEF_RULES, RULE_NAMES, GK_WEIGHTS, GK_MIN, RANKS, HALL, esc, today, fdate, fmonth, hhmm, first, okPhoto,
-  rulesFor, slotsOf, grid, benchOf, fieldOf, played, matchStats, compute, order, winners, photoFromFile
-} from './logic.js?v=31';
+  POS, POSAB, TEAM, ROLE, DEF_RULES, RULE_NAMES, GK_WEIGHTS, GK_MIN, RANKS, HALL, esc, today, fdate, fmonth, hhmm, first, okPhoto,
+  rulesFor, slotsOf, grid, benchOf, fieldOf, MODES, modeOf, played, matchStats, compute, order, winners, photoFromFile
+} from './logic.js?v=32';
 
 /* ---------- ícones (traço único, estilo Lucide) ---------- */
 const P = {
@@ -117,7 +117,7 @@ function frame(body) {
     <button class="nav" data-act="sheet">${ic('person')}Meu perfil</button>
     <button class="theme-toggle" role="switch" aria-checked="${isDark()}" data-act="theme">${ic('moon')}Modo noturno<span class="sw" aria-hidden="true"></span></button>
     ${S.api.demo ? `<button class="nav" data-act="exitdemo">${ic('out')}Sair da demonstração</button>` : `<button class="nav" data-act="signout">${ic('out')}Sair da conta</button>`}
-    <p class="foot">${me ? esc(me.full_name) + '<br>' : ''}<span class="badge ${r === 'diretor' ? 'gold' : r === 'co_diretor' ? 'azul' : r === 'auxiliar' ? 'ok' : ''}">${ROLE[r]}</span><br>Fut 7 · Temporada ${esc(season())}</p>
+    <p class="foot">${me ? esc(me.full_name) + '<br>' : ''}<span class="badge ${r === 'diretor' ? 'gold' : r === 'co_diretor' ? 'azul' : r === 'auxiliar' ? 'ok' : ''}">${ROLE[r]}</span><br>Temporada ${esc(season())}</p>
   </nav>
   <main id="main"><div class="deskbar"><button class="icon-btn" data-act="theme" aria-label="${isDark() ? 'Usar modo claro' : 'Usar modo noturno'}">${ic(isDark() ? 'sun' : 'moon')}</button>
     <button class="me-pill" data-act="sheet" aria-label="Meu perfil" aria-haspopup="dialog"><span class="me-ph">${me && okPhoto(me.photo) ? `<img src="${me.photo}" alt="">` : me ? esc(me.full_name.slice(0, 2).toUpperCase()) : ic('person')}</span><span class="me-tx"><b>${me ? esc(me.nickname || first(me.full_name)) : 'Meu perfil'}</b><small>${ROLE[r]}</small></span>${ic('chev', 'chev')}</button></div>${S.api.demo ? '<div class="note"><span>Demonstração com dados fictícios. Nada é salvo.</span><button class="btn sm" data-act="exitdemo">Sair</button></div>' : ''}${body}</main>
@@ -131,16 +131,17 @@ const seasonSel = () => `<label class="season"><span class="sr">Temporada</span>
 const inviteURL = () => location.origin + location.pathname;
 // nome da posição: "Azul · Zagueiro" ou "Banco · reserva 2"
 function spotName(s) {
-  if (s.team !== 'banco') return `${TEAM[s.team]} · ${SLOT_NAME[s.slot]}`;
-  const i = benchOf(S.D, s.match_id).findIndex(x => x.player_id === s.player_id);
-  return `banco de reservas${i >= 0 ? ` (reserva ${i + 1})` : ''}`;
+  if (s.team !== 'banco') return `${TEAM[s.team]} · ${slotNm(s.match_id, s.slot)}`;
+  const all = benchOf(S.D, s.match_id), side = benchSide(s, all.indexOf(s)), mine = all.filter((x, i) => benchSide(x, i) === side);
+  const i = mine.findIndex(x => x.player_id === s.player_id);
+  return `banco do ${TEAM[side]}${i >= 0 ? ` (reserva ${i + 1})` : ''}`;
 }
 function myStatus(m) {
   const me = myPlayer();
   if (!me) return null;
   const s = slotsOf(S.D, m.id).find(x => x.player_id === me.id);
   if (s && s.team === 'banco') return s.confirmed ? { k: 'ok', t: `Você está confirmado no ${spotName(s)}.` } : { k: 'hold', t: `Você está no ${spotName(s)}. Falta confirmar.` };
-  return !s ? { k: 'none', t: 'Você ainda não escolheu sua vaga.' } : s.confirmed ? { k: 'ok', t: `Você está confirmado no ${TEAM[s.team]} · ${SLOT_NAME[s.slot]}.` } : { k: 'hold', t: `Sua vaga no ${TEAM[s.team]} · ${SLOT_NAME[s.slot]} está guardada. Falta confirmar.` };
+  return !s ? { k: 'none', t: 'Você ainda não escolheu sua vaga.' } : s.confirmed ? { k: 'ok', t: `Você está confirmado no ${spotName(s)}.` } : { k: 'hold', t: `Sua vaga no ${spotName(s)} está guardada. Falta confirmar.` };
 }
 
 /* ---------- ranking (lista) ---------- */
@@ -160,48 +161,64 @@ function rankList(k, limit) {
 }
 
 /* ---------- campo + cartinhas ---------- */
-const CPOS = [[50, 93], [28, 81.5], [72, 81.5], [15, 67], [50, 68], [85, 67], [33, 51.5]];
+const md = mid => modeOf(S.D, mid);
+const slotAb = (mid, i) => md(mid).ab[i] || 'RES';
+const slotNm = (mid, i) => md(mid).name[i] || 'Reserva';
+const spParse = sp => ({ team: sp.replace(/\d+$/, ''), slot: +sp.match(/\d+$/)[0] });
+const benchSide = (s, i) => s.played_for || (i % 2 ? 'vermelho' : 'azul');
 function cardHTML(m, team, slot, row, T, flip) {
   const sp = team + slot, adm = isAdmin() && m.status === 'agendada', me = myPlayer();
   if (!row) {
     if (m.status === 'encerrada') return '';
     const fsel = S.ui.menu && S.ui.menu.m === m.id && S.ui.menu.sp === sp;
-    return `<button class="card free ${team}${fsel ? ' selected' : ''}" ${adm ? `data-act="cardmenu" data-id="${esc(m.id)}" data-sp="${sp}"` : `data-act="pick" data-id="${esc(m.id)}" data-team="${team}" data-slot="${slot}"`} aria-label="Vaga livre: ${TEAM[team]}, ${SLOT_NAME[slot]}${adm ? ': abrir opções' : ''}">
-      <div class="shield"><div class="face"><span class="rt"><b></b><span>${SLOT_AB[slot]}</span></span><span class="ph">${ic('plus')}</span><span class="nm">Livre</span></div></div></button>`;
+    return `<button class="card free ${team}${fsel ? ' selected' : ''}" ${adm ? `data-act="cardmenu" data-id="${esc(m.id)}" data-sp="${sp}"` : `data-act="pick" data-id="${esc(m.id)}" data-team="${team}" data-slot="${slot}"`} aria-label="Vaga livre: ${TEAM[team]}, ${slotNm(m.id, slot)}${adm ? ': abrir opções' : ''}">
+      <div class="shield"><div class="face"><span class="rt"><b></b><span>${slotAb(m.id, slot)}</span></span><span class="ph">${ic('plus')}</span><span class="nm">Livre</span></div></div></button>`;
   }
   const p = player(row.player_id), t = T[p.id] || { pts: 0 }, conf = m.status === 'encerrada' ? played(row) : row.confirmed, hold = m.status === 'agendada' && !row.confirmed;
   const sel = S.ui.menu && S.ui.menu.m === m.id && S.ui.menu.sp === sp;
   const attrs = adm ? `data-act="cardmenu" data-id="${esc(m.id)}" data-sp="${sp}" aria-label="${esc(p.full_name)}${conf ? ', confirmado' : ', não confirmado'}: abrir opções"` : `data-go="jogador-${esc(p.id)}" aria-label="${esc(p.full_name)}${conf ? ', confirmado' : ''}"`;
-  return `<button class="card ${team}${hold ? ' hold' : ''}${sel ? ' selected' : ''}${flip ? ' flip' : ''}" ${attrs}>
+  return `<button data-pid="${esc(p.id)}" class="card ${team}${hold ? ' hold' : ''}${sel ? ' selected' : ''}${flip ? ' flip' : ''}" ${attrs}>
     ${conf && m.status === 'agendada' ? `<span class="tick">${ic('check')}</span>` : hold ? '<span class="tick wait" aria-hidden="true">…</span>' : ''}
     ${m.mvp === p.id ? `<svg class="mvp" viewBox="0 0 24 24" aria-hidden="true">${P.star}</svg>` : ''}
-    <div class="shield"><div class="face"><span class="rt"><b class="num">${fmtN(t.pts)}</b><span>${POSAB[p.position] || SLOT_AB[slot]}</span></span>
+    <div class="shield"><div class="face"><span class="rt"><b class="num">${fmtN(t.pts)}</b><span>${POSAB[p.position] || slotAb(m.id, slot)}</span></span>
     <span class="ph">${okPhoto(p.photo) ? `<img src="${p.photo}" alt="">` : esc(p.full_name.slice(0, 2).toUpperCase())}</span><span class="nm">${esc(p.nickname || first(p.full_name))}</span></div></div>
     ${me && me.id === p.id ? '<span class="you">VOCÊ</span>' : ''}</button>`;
 }
+function pitchLines(mode) {
+  const L = mode === 'futsal'
+    ? ['<rect x="3" y="3" width="94" height="194"/>', '<line x1="3" y1="100" x2="97" y2="100"/>', '<circle cx="50" cy="100" r="11"/>', '<path d="M22 3v8a14 14 0 0 0 14 14h28a14 14 0 0 0 14-14V3"/>', '<path d="M22 197v-8a14 14 0 0 1 14-14h28a14 14 0 0 1 14 14v8"/>', '<rect x="40" y="0" width="20" height="3"/>', '<rect x="40" y="197" width="20" height="3"/>']
+    : mode === 'fut11'
+      ? ['<rect x="3" y="3" width="94" height="194"/>', '<line x1="3" y1="100" x2="97" y2="100"/>', '<circle cx="50" cy="100" r="12"/>', '<rect x="18" y="3" width="64" height="30"/>', '<rect x="34" y="3" width="32" height="11"/>', '<rect x="18" y="167" width="64" height="30"/>', '<rect x="34" y="186" width="32" height="11"/>', '<path d="M39 33a12 12 0 0 0 22 0M39 167a12 12 0 0 1 22 0"/>', '<path d="M3 7a4 4 0 0 0 4-4M93 3a4 4 0 0 0 4 4M3 193a4 4 0 0 1 4 4M93 197a4 4 0 0 1 4-4"/>']
+      : ['<rect x="3" y="3" width="94" height="194"/>', '<line x1="3" y1="100" x2="97" y2="100"/>', '<circle cx="50" cy="100" r="13"/>', '<rect x="22" y="3" width="56" height="28"/>', '<rect x="37" y="3" width="26" height="10"/>', '<rect x="22" y="169" width="56" height="28"/>', '<rect x="37" y="187" width="26" height="10"/>', '<path d="M40 31a11 11 0 0 0 20 0M40 169a11 11 0 0 1 20 0"/>'];
+  return `<svg class="lines" viewBox="0 0 100 200" preserveAspectRatio="none" aria-hidden="true"><g fill="none" stroke="rgba(255,255,255,.85)" stroke-width="1.5">${L.map(x => x.replace('/>', ' vector-effect="non-scaling-stroke"/>')).join('')}</g></svg>`;
+}
 function pitch(m) {
-  const g = grid(S.D, m.id), T = table(), anim = !S.seen.has(m.id);
+  const g = grid(S.D, m.id), T = table(), anim = !S.seen.has(m.id), M = md(m.id), mk = m.modality || 'fut7';
   S.seen.add(m.id);
   const now = new Set(slotsOf(S.D, m.id).filter(s => s.confirmed).map(s => s.player_id)), prev = S.lastConf[m.id];
   S.lastConf[m.id] = now;
   const n = team => g[team].filter(Boolean).length, c = team => g[team].filter(s => s && (m.status === 'encerrada' ? played(s) : s.confirmed)).length;
   const put = (team, slot) => {
-    let [x, y] = CPOS[slot];
+    let [x, y] = M.pos[slot];
     if (team === 'vermelho') { x = 100 - x; y = 100 - y; }
     const row = g[team][slot], html = cardHTML(m, team, slot, row, T, row && prev && row.confirmed && !prev.has(row.player_id));
     return html ? `<div class="spot ${anim ? 'enter' : ''}" style="left:${x}%;top:${y}%;--d:${(slot * .05 + (team === 'vermelho' ? .03 : 0)).toFixed(2)}s;--from:${team === 'azul' ? '' : '-'}${Math.round(Math.abs(y - 50) * 2)}cqw">${html}</div>` : '';
   };
-  const W = 'rgba(255,255,255,.85)';
-  return `<section class="panel pitch-panel"><div class="pitch-head"><span class="t-vermelho">Vermelho ${c('vermelho')}/${n('vermelho')}</span>${m.status === 'encerrada' ? `<span class="num">${m.score_azul ?? 0} × ${m.score_vermelho ?? 0}</span>` : ''}<span class="t-azul">Azul ${c('azul')}/${n('azul')}</span></div>
-  <div class="field-wrap"><div class="pitch" role="group" aria-label="Escalação no campo">
-    <svg class="lines" viewBox="0 0 100 200" preserveAspectRatio="none" aria-hidden="true"><g fill="none" stroke="${W}" stroke-width="1.5">${['<rect x="3" y="3" width="94" height="194"/>', '<line x1="3" y1="100" x2="97" y2="100"/>', '<circle cx="50" cy="100" r="13"/>', '<rect x="22" y="3" width="56" height="28"/>', '<rect x="37" y="3" width="26" height="10"/>', '<rect x="22" y="169" width="56" height="28"/>', '<rect x="37" y="187" width="26" height="10"/>', '<path d="M40 31a11 11 0 0 0 20 0M40 169a11 11 0 0 1 20 0"/>'].map(s => s.replace('/>', ' vector-effect="non-scaling-stroke"/>')).join('')}</g></svg>
+  const idx = [...Array(M.n).keys()];
+  const modeSel = isAdmin() && m.status === 'agendada' ? `<label class="mode-sel"><span class="sr">Modalidade</span><select data-change="modality" data-id="${esc(m.id)}" aria-label="Modalidade">${Object.entries(MODES).map(([k, v]) => `<option value="${k}" ${k === mk ? 'selected' : ''}>${v.label}</option>`).join('')}</select></label>` : `<span class="mode-tag">${M.label}</span>`;
+  return `<section class="panel pitch-panel"><div class="pitch-head"><span class="t-vermelho">Vermelho ${c('vermelho')}/${n('vermelho')}</span>${m.status === 'encerrada' ? `<span class="num">${m.score_azul ?? 0} × ${m.score_vermelho ?? 0}</span>` : modeSel}<span class="t-azul">Azul ${c('azul')}/${n('azul')}</span></div>
+  <div class="stadium ${mk}">
+    ${dugout(m, T, 'vermelho')}
+    <div class="pitch ${mk}" role="group" aria-label="Escalação no campo">${pitchLines(mk)}
     <span class="ball"></span><span class="side v">VERMELHO</span><span class="side a">AZUL</span>
-    ${[0, 1, 2, 3, 4, 5, 6].map(i => put('vermelho', i)).join('')}${[0, 1, 2, 3, 4, 5, 6].map(i => put('azul', i)).join('')}
-  </div>${benchHTML(m, T)}</div>${cardMenu(m)}${benchMenu(m)}</section>`;
+    ${idx.map(i => put('vermelho', i)).join('')}${idx.map(i => put('azul', i)).join('')}
+    </div>
+    ${dugout(m, T, 'azul')}
+  </div>${m.status === 'agendada' ? '<p class="muted small bench-note">Quem confirma primeiro começa jogando. A escalação é livre: dá para trocar e substituir a qualquer momento.</p>' : ''}${cardMenu(m)}${benchMenu(m)}</section>`;
 }
 function cardMenu(m) {
   if (!isAdmin() || !S.ui.menu || S.ui.menu.m !== m.id || m.status !== 'agendada') return '';
-  const sp = S.ui.menu.sp, team = sp.replace(/\d/, ''), slot = +sp.slice(-1), g = grid(S.D, m.id), row = g[team][slot];
+  const { team, slot } = spParse(S.ui.menu.sp), g = grid(S.D, m.id), row = g[team][slot];
   const p = row && player(row.player_id), me = myPlayer(), rows = slotsOf(S.D, m.id);
   const where = pid => {
     const r = rows.find(x => x.player_id === pid);
@@ -209,47 +226,46 @@ function cardMenu(m) {
   };
   const opts = S.D.players.filter(x => x.active && (!p || x.id !== p.id)).sort((a, b) => a.full_name.localeCompare(b.full_name, 'pt-BR'))
     .map(x => `<option value="${esc(x.id)}">${esc(x.full_name)}${where(x.id)}</option>`).join('');
-  const head = `<div class="row"><span class="grow"><small class="pop-k ${team}">${TEAM[team]} · ${SLOT_NAME[slot]}</small><b class="pop-name">${p ? esc(p.full_name) : 'Vaga livre'}</b>${p ? `<small class="pop-st ${row.confirmed ? 'ok' : ''}">${row.confirmed ? 'Presença confirmada' : 'Ainda não confirmou'}</small>` : ''}</span><button class="icon-btn" data-act="menuclose" aria-label="Fechar">${ic('x')}</button></div>`;
+  const head = `<div class="row"><span class="grow"><small class="pop-k ${team}">${TEAM[team]} · ${slotNm(m.id, slot)}</small><b class="pop-name">${p ? esc(p.full_name) : 'Vaga livre'}</b>${p ? `<small class="pop-st ${row.confirmed ? 'ok' : ''}">${row.confirmed ? 'Presença confirmada' : 'Ainda não confirmou'}</small>` : ''}</span><button class="icon-btn" data-act="menuclose" aria-label="Fechar">${ic('x')}</button></div>`;
   const cur = p ? `<div class="wrap"><button class="btn ${row.confirmed ? '' : 'primary '}sm" data-act="admconfirm" data-id="${esc(m.id)}" data-p="${esc(p.id)}" data-v="${row.confirmed ? '0' : '1'}">${row.confirmed ? 'Tirar presença' : 'Confirmar presença'} de ${esc(first(p.full_name))}</button><button class="btn sm" data-act="tobench" data-id="${esc(m.id)}" data-p="${esc(p.id)}">${ic('users')}Mandar para o banco</button><button class="btn danger sm" data-act="admrelease" data-id="${esc(m.id)}" data-p="${esc(p.id)}">Tirar da vaga</button></div>` : '';
-  const bench = benchOf(S.D, m.id);
-  const subs = bench.length ? `<div class="subs"><span class="subs-t">${ic('users')}${p ? `Substituir ${esc(first(p.full_name))} por um reserva` : 'Puxar um reserva para esta vaga'}</span><div class="subs-row">${bench.map((r, i) => { const q = player(r.player_id); return `<button class="sub-chip" data-act="sub" data-id="${esc(m.id)}" data-p="${esc(q.id)}" data-t="${team}" data-s="${slot}">${avatar(q)}<span><b>${esc(q.nickname || first(q.full_name))}</b><small>Reserva ${i + 1}${r.confirmed ? '' : ' · não confirmou'}</small></span></button>`; }).join('')}</div></div>` : '';
+  const bench = benchOf(S.D, m.id).map((r, i) => ({ r, side: benchSide(r, i) })).sort((a, b) => (a.side !== team) - (b.side !== team)).map(x => x.r);
+  const subs = bench.length ? `<div class="subs"><span class="subs-t">${ic('users')}${p ? `Substituir ${esc(first(p.full_name))} por um reserva` : 'Puxar um reserva para esta vaga'}</span><div class="subs-row">${bench.map((r, i) => { const q = player(r.player_id); return `<button class="sub-chip" data-act="sub" data-id="${esc(m.id)}" data-p="${esc(q.id)}" data-t="${team}" data-s="${slot}">${avatar(q)}<span><b>${esc(q.nickname || first(q.full_name))}</b><small>Banco do ${TEAM[benchSide(r, benchOf(S.D, m.id).indexOf(r))]}${r.confirmed ? '' : ' · não confirmou'}</small></span></button>`; }).join('')}</div></div>` : '';
   const put = opts ? `<label class="field"><span>${p ? 'Trocar por outro jogador' : 'Colocar jogador nesta vaga'}</span><select id="adm_p">${opts}</select></label>
     <div class="wrap"><button class="btn primary sm" data-act="admplace" data-id="${esc(m.id)}" data-c="1">Colocar com presença confirmada</button><button class="btn sm" data-act="admplace" data-id="${esc(m.id)}" data-c="0">Colocar sem confirmar</button>${me && (!p || me.id !== p.id) ? `<button class="btn ghost sm" data-act="takespot" data-id="${esc(m.id)}">Colocar eu aqui</button>` : ''}</div>` : '';
   return `<div class="pop-scrim" data-act="menuclose" aria-hidden="true"></div><div class="sheet-inline pop" role="dialog" aria-modal="true" aria-label="Opções da vaga">${head}${cur}${subs}${put}</div>`;
 }
-/* ---------- banco de reservas ---------- */
-function benchHTML(m, T) {
-  const b = benchOf(S.D, m.id), adm = isAdmin() && m.status === 'agendada', me = myPlayer();
-  if (!b.length && m.status === 'encerrada') return '';
-  const cards = b.map((s, i) => {
+/* ---------- bancos de reservas (um por time, desenhados na lateral do campo) ---------- */
+function dugout(m, T, side) {
+  const all = benchOf(S.D, m.id), b = all.filter((s, i) => benchSide(s, i) === side), adm = isAdmin() && m.status === 'agendada', me = myPlayer();
+  if (!all.length && m.status === 'encerrada') return '';
+  const seats = b.map((s, i) => {
     const p = player(s.player_id), t = T[p.id] || { pts: 0 }, conf = m.status === 'encerrada' ? played(s) : s.confirmed, sel = S.ui.bmenu && S.ui.bmenu.m === m.id && S.ui.bmenu.p === p.id;
-    const attrs = adm ? `data-act="benchmenu" data-id="${esc(m.id)}" data-p="${esc(p.id)}" aria-label="Reserva ${i + 1}: ${esc(p.full_name)}${conf ? ', confirmado' : ''}: abrir opções"` : `data-go="jogador-${esc(p.id)}" aria-label="Reserva ${i + 1}: ${esc(p.full_name)}${conf ? ', confirmado' : ''}"`;
-    return `<div class="bench-spot"><button class="card banco${conf ? '' : ' hold'}${sel ? ' selected' : ''}" ${attrs}>
-      ${m.status === 'agendada' ? (conf ? `<span class="tick">${ic('check')}</span>` : '<span class="tick wait" aria-hidden="true">…</span>') : ''}
-      <div class="shield"><div class="face"><span class="rt"><b class="num">${fmtN(t.pts)}</b><span>${POSAB[p.position] || 'RES'}</span></span>
-      <span class="ph">${okPhoto(p.photo) ? `<img src="${p.photo}" alt="">` : esc(p.full_name.slice(0, 2).toUpperCase())}</span><span class="nm">${esc(p.nickname || first(p.full_name))}</span></div></div>
-      ${me && me.id === p.id ? '<span class="you">VOCÊ</span>' : ''}</button><span class="bench-n">Reserva ${i + 1}</span></div>`;
+    const attrs = adm ? `data-act="benchmenu" data-id="${esc(m.id)}" data-p="${esc(p.id)}" aria-label="Reserva ${i + 1} do ${TEAM[side]}: ${esc(p.full_name)}${conf ? ', confirmado' : ''}: abrir opções"` : `data-go="jogador-${esc(p.id)}" aria-label="Reserva ${i + 1} do ${TEAM[side]}: ${esc(p.full_name)}"`;
+    return `<button class="seat${conf ? '' : ' hold'}${sel ? ' selected' : ''}${me && me.id === p.id ? ' me' : ''}" data-pid="${esc(p.id)}" ${attrs}>
+      <span class="seat-ph">${okPhoto(p.photo) ? `<img src="${p.photo}" alt="">` : esc(p.full_name.slice(0, 2).toUpperCase())}${m.status === 'agendada' ? (conf ? `<i class="seat-ok">${ic('check')}</i>` : '<i class="seat-wait">…</i>') : ''}</span>
+      <span class="seat-tx"><b>${esc(p.nickname || first(p.full_name))}</b><small>${POSAB[p.position] || 'RES'} · ${fmtN(t.pts)} pts</small></span>${me && me.id === p.id ? '<span class="seat-you">VOCÊ</span>' : ''}</button>`;
   }).join('');
-  return `<div class="bench" role="group" aria-label="Banco de reservas"><div class="dugout"><span class="dugout-plate">${ic('users')}Banco <small>${b.length ? `${b.length} na ordem de chegada` : 'vazio'}</small></span>
-    ${b.length ? `<div class="bench-row">${cards}</div>` : '<p class="bench-empty">Quando as 14 vagas encherem, quem confirmar depois senta aqui.</p>'}</div>
-    ${m.status === 'agendada' && b.length ? '<p class="muted small bench-note">Quem confirma primeiro começa jogando, mas a escalação é livre: dá para trocar e substituir a qualquer momento.</p>' : ''}</div>`;
+  const empty = Math.max(0, 3 - b.length);
+  return `<div class="dugout ${side}" role="group" aria-label="Banco do ${TEAM[side]}"><div class="dugout-roof"><span class="dugout-plate">${ic('users')}<span class="bn">Banco </span>${TEAM[side]}<small>${b.length}</small></span></div>
+    <div class="dugout-seats">${seats}${'<span class="seat empty" aria-hidden="true"><span class="seat-ph"></span></span>'.repeat(empty)}</div></div>`;
 }
 function benchMenu(m) {
   if (!isAdmin() || !S.ui.bmenu || S.ui.bmenu.m !== m.id || m.status !== 'agendada') return '';
-  const b = benchOf(S.D, m.id), i = b.findIndex(x => x.player_id === S.ui.bmenu.p), row = b[i];
+  const all = benchOf(S.D, m.id), row = all.find(x => x.player_id === S.ui.bmenu.p);
   if (!row) return '';
+  const side = benchSide(row, all.indexOf(row)), i = all.filter((x, k) => benchSide(x, k) === side).indexOf(row), other = side === 'azul' ? 'vermelho' : 'azul';
   const p = player(row.player_id), g = grid(S.D, m.id);
-  const head = `<div class="row"><span class="grow"><small class="pop-k">Banco · reserva ${i + 1}</small><b class="pop-name">${esc(p.full_name)}</b><small class="pop-st ${row.confirmed ? 'ok' : ''}">${row.confirmed ? 'Presença confirmada' : 'Ainda não confirmou'}</small></span><button class="icon-btn" data-act="menuclose" aria-label="Fechar">${ic('x')}</button></div>`;
-  const cur = `<div class="wrap"><button class="btn ${row.confirmed ? '' : 'primary '}sm" data-act="admconfirm" data-id="${esc(m.id)}" data-p="${esc(p.id)}" data-v="${row.confirmed ? '0' : '1'}">${row.confirmed ? 'Tirar presença' : 'Confirmar presença'} de ${esc(first(p.full_name))}</button><button class="btn danger sm" data-act="admrelease" data-id="${esc(m.id)}" data-p="${esc(p.id)}">Tirar da partida</button></div>`;
+  const head = `<div class="row"><span class="grow"><small class="pop-k ${side}">Banco do ${TEAM[side]} · reserva ${i + 1}</small><b class="pop-name">${esc(p.full_name)}</b><small class="pop-st ${row.confirmed ? 'ok' : ''}">${row.confirmed ? 'Presença confirmada' : 'Ainda não confirmou'}</small></span><button class="icon-btn" data-act="menuclose" aria-label="Fechar">${ic('x')}</button></div>`;
+  const cur = `<div class="wrap"><button class="btn ${row.confirmed ? '' : 'primary '}sm" data-act="admconfirm" data-id="${esc(m.id)}" data-p="${esc(p.id)}" data-v="${row.confirmed ? '0' : '1'}">${row.confirmed ? 'Tirar presença' : 'Confirmar presença'} de ${esc(first(p.full_name))}</button><button class="btn sm" data-act="tobench" data-id="${esc(m.id)}" data-p="${esc(p.id)}" data-side="${other}">${ic('users')}Mudar para o banco do ${TEAM[other]}</button><button class="btn danger sm" data-act="admrelease" data-id="${esc(m.id)}" data-p="${esc(p.id)}">Tirar da partida</button></div>`;
   const spot = (t, sl) => {
     const r = g[t][sl], q = r && player(r.player_id);
-    return `<button class="sub-chip ${t}" data-act="sub" data-id="${esc(m.id)}" data-p="${esc(p.id)}" data-t="${t}" data-s="${sl}">${q ? avatar(q) : `<span class="av free">${ic('plus')}</span>`}<span><b>${q ? esc(q.nickname || first(q.full_name)) : 'Vaga livre'}</b><small>${SLOT_AB[sl]}${q ? ' · sai para o banco' : ''}</small></span></button>`;
+    return `<button class="sub-chip ${t}" data-act="sub" data-id="${esc(m.id)}" data-p="${esc(p.id)}" data-t="${t}" data-s="${sl}">${q ? avatar(q) : `<span class="av free">${ic('plus')}</span>`}<span><b>${q ? esc(q.nickname || first(q.full_name)) : 'Vaga livre'}</b><small>${slotAb(m.id, sl)}${q ? ' · vai para o banco' : ''}</small></span></button>`;
   };
-  const teams = ['azul', 'vermelho'].map(t => `<div class="subs"><span class="subs-t t-${t}">Entrar no ${TEAM[t]}</span><div class="subs-row">${[0, 1, 2, 3, 4, 5, 6].map(sl => spot(t, sl)).join('')}</div></div>`).join('');
+  const teams = [side, other].map(t => `<div class="subs"><span class="subs-t t-${t}">Entrar no ${TEAM[t]}</span><div class="subs-row">${[...Array(md(m.id).n).keys()].map(sl => spot(t, sl)).join('')}</div></div>`).join('');
   return `<div class="pop-scrim" data-act="menuclose" aria-hidden="true"></div><div class="sheet-inline pop" role="dialog" aria-modal="true" aria-label="Opções do reserva">${head}${cur}<p class="muted small">Toque na vaga em que ${esc(first(p.full_name))} vai entrar. Se tiver alguém nela, essa pessoa vai para o banco.</p>${teams}</div>`;
 }
 function rsvpBox(m) {
-  const me = myPlayer(), rows = slotsOf(S.D, m.id), mine = me && rows.find(s => s.player_id === me.id), free = 14 - fieldOf(S.D, m.id).length;
+  const me = myPlayer(), rows = slotsOf(S.D, m.id), mine = me && rows.find(s => s.player_id === me.id), free = 2 * md(m.id).n - fieldOf(S.D, m.id).length;
   const spn = spotName;
   const step = (n, label, state) => `<span class="step ${state}"><i>${state === 'done' ? ic('check') : n}</i>${label}</span>`;
   let btn, hint, s1 = 'now', s2 = 'todo';
@@ -267,13 +283,13 @@ function rsvpBox(m) {
     hint = `Vaga guardada: <b>${spn(mine)}</b>.`;
   } else {
     btn = free ? `<button class="btn big block" disabled>Confirmar presença</button>` : `<button class="btn big primary block" data-act="benchjoin" data-id="${esc(m.id)}">${ic('users')}Confirmar e ir para o banco</button>`;
-    hint = free ? 'Toque numa vaga <b>Livre</b> no campo.' : 'O campo está cheio. Você confirma presença e entra no banco de reservas, na ordem de chegada.';
+    hint = free ? 'Toque numa vaga <b>Livre</b> no campo.' : 'O campo está cheio. Você confirma presença e senta no banco de reservas, na ordem de chegada.';
   }
   return `<section class="actionbar" aria-label="Confirmação de presença"><div class="steps">${step(1, 'Escolha a vaga', s1)}<span class="line"></span>${step(2, 'Confirme', s2)}</div>${btn}<p class="hint">${hint}</p></section>`;
 }
 function matchSummary(m) {
-  const rows = slotsOf(S.D, m.id), conf = rows.filter(s => s.confirmed).length, free = 14 - fieldOf(S.D, m.id).length, nb = benchOf(S.D, m.id).length;
-  return `<div class="msum"><div><b class="num">${fdate(m.date)}</b><span>${hhmm(m.time)} · Fut 7</span></div><div class="msum-n"><span><b class="num">${conf}</b>confirmados</span><span><b class="num">${free}</b>vagas livres</span>${nb ? `<span><b class="num">${nb}</b>no banco</span>` : ''}</div></div>`;
+  const rows = slotsOf(S.D, m.id), conf = rows.filter(s => s.confirmed).length, free = 2 * md(m.id).n - fieldOf(S.D, m.id).length, nb = benchOf(S.D, m.id).length;
+  return `<div class="msum"><div><b class="num">${fdate(m.date)}</b><span>${hhmm(m.time)} · ${md(m.id).label}</span></div><div class="msum-n"><span><b class="num">${conf}</b>confirmados</span><span><b class="num">${free}</b>vagas livres</span>${nb ? `<span><b class="num">${nb}</b>no banco</span>` : ''}</div></div>`;
 }
 
 /* ---------- votação do craque (MVP) ---------- */
@@ -338,8 +354,8 @@ V.inicio = () => {
   if (nx) {
     const rows = slotsOf(S.D, nx.id), c = rows.filter(s => s.confirmed).length, mine = me && rows.find(s => s.player_id === me.id);
     const stt = myStatus(nx);
-    L += `<section class="panel next"><div class="next-top"><h3>Próxima partida</h3><span class="live"><i></i>${countdown(nx)}</span></div><div class="when">${fdate(nx.date)}<small>Às ${hhmm(nx.time)}, Azul × Vermelho no Fut 7</small></div><div class="meter" role="img" aria-label="${c} de 14 vagas confirmadas"><i style="--p:${Math.min(100, Math.round(c / 14 * 100))}%"></i><span>${c}/14 confirmados</span></div>${stt ? `<p class="status ${stt.k}">${stt.k === 'ok' ? ic('check') : ''}${esc(stt.t)}</p>` : ''}
-      <div class="counts"><div><b class="num">${c}</b><span><i class="dot" style="background:var(--ok)"></i>Confirmados</span></div><div><b class="num">${rows.length - c}</b><span><i class="dot" style="background:var(--ouro)"></i>A confirmar</span></div><div><b class="num">${14 - fieldOf(S.D, nx.id).length}</b><span><i class="dot" style="background:var(--muted)"></i>Vagas livres</span></div></div>
+    L += `<section class="panel next"><div class="next-top"><h3>Próxima partida</h3><span class="live"><i></i>${countdown(nx)}</span></div><div class="when">${fdate(nx.date)}<small>Às ${hhmm(nx.time)}, Azul × Vermelho no ${md(nx.id).label}</small></div><div class="meter" role="img" aria-label="${c} de 14 vagas confirmadas"><i style="--p:${Math.min(100, Math.round(c / (2 * md(nx.id).n) * 100))}%"></i><span>${c}/14 confirmados</span></div>${stt ? `<p class="status ${stt.k}">${stt.k === 'ok' ? ic('check') : ''}${esc(stt.t)}</p>` : ''}
+      <div class="counts"><div><b class="num">${c}</b><span><i class="dot" style="background:var(--ok)"></i>Confirmados</span></div><div><b class="num">${rows.length - c}</b><span><i class="dot" style="background:var(--ouro)"></i>A confirmar</span></div><div><b class="num">${2 * md(nx.id).n - fieldOf(S.D, nx.id).length}</b><span><i class="dot" style="background:var(--muted)"></i>Vagas livres</span></div></div>
       <button class="btn big ${mine && mine.confirmed ? 'done' : 'primary'} block" data-act="gojm" data-id="${esc(nx.id)}">${mine && mine.confirmed ? ic('check') + 'Presença confirmada' : mine ? 'Confirmar presença' : 'Escolher vaga'}</button></section>`;
   } else L += `<section class="panel next"><h3>Próxima partida</h3><div class="when">A definir<small>Nenhuma partida marcada ainda</small></div>${isAdmin() ? `<button class="btn primary block" data-act="newmatch">${ic('plus')}Marcar partida</button>` : '<p class="muted">A Diretoria ainda vai marcar.</p>'}</section>`;
   if (isAdmin() && (S.D.matches.length < 2 || S.D.players.length < 8)) {
@@ -554,7 +570,7 @@ const FORMS = {
       x.setDate(x.getDate() + 1);
       d = x.toISOString().slice(0, 10);
     }
-    return `<b>Nova partida</b><div class="two"><label class="field"><span>Data</span><input id="f_date" type="date" value="${d}"></label><label class="field"><span>Horário</span><input id="f_time" type="time" value="20:00"></label></div><div class="two"><button class="btn" data-act="closeform">Cancelar</button><button class="btn primary" data-act="savematch">Marcar</button></div>`;
+    return `<b>Nova partida</b><div class="two"><label class="field"><span>Data</span><input id="f_date" type="date" value="${d}"></label><label class="field"><span>Horário</span><input id="f_time" type="time" value="20:00"></label></div><label class="field"><span>Modalidade</span><select id="f_mode">${Object.entries(MODES).map(([k, v]) => `<option value="${k}" ${k === 'fut7' ? 'selected' : ''}>${v.label} (${v.n} por time)</option>`).join('')}</select></label><div class="two"><button class="btn" data-act="closeform">Cancelar</button><button class="btn primary" data-act="savematch">Marcar</button></div>`;
   },
   stat: () => {
     const ms = sorted().filter(m => m.status === 'encerrada').reverse();
@@ -647,6 +663,22 @@ function authView(err = '') {
     <button type="button" class="btn ghost" data-act="theme">${ic(isDark() ? 'sun' : 'moon')}${isDark() ? 'Modo claro' : 'Modo noturno'}</button></div></form></div>`;
 }
 
+/* ---------- animação de substituição: o jogador desliza do lugar antigo para o novo ---------- */
+function flipFirst() {
+  const r = {};
+  document.querySelectorAll('.stadium [data-pid]').forEach(e => { r[e.dataset.pid] = e.getBoundingClientRect(); });
+  return r;
+}
+function flipPlay(before) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  document.querySelectorAll('.stadium [data-pid]').forEach(e => {
+    const a = before[e.dataset.pid]; if (!a) return;
+    const b = e.getBoundingClientRect(), dx = a.left - b.left, dy = a.top - b.top;
+    if (Math.abs(dx) < 2 && Math.abs(dy) < 2) return;
+    e.animate([{ transform: `translate(${dx}px, ${dy}px) scale(${a.width / b.width || 1})`, zIndex: 9 }, { transform: 'none', zIndex: 9 }], { duration: 520, easing: 'cubic-bezier(.16,1,.3,1)' });
+  });
+}
+
 /* ---------- render ---------- */
 function render() {
   if (!S.api) return;
@@ -659,7 +691,9 @@ function render() {
   const [v, ...rest] = S.route.split('-'), id = rest.join('-');
   const html = (V[v] || V.inicio)(id);
   const keep = document.activeElement && document.activeElement.id, y = scrollY;
+  const before = flipFirst();
   root().innerHTML = frame(html);
+  flipPlay(before);
   document.querySelectorAll('body > .pop, body > .pop-scrim').forEach(x => x.remove());
   root().querySelectorAll('.pop-scrim, .pop').forEach(x => document.body.appendChild(x));
   sumScore();
@@ -742,7 +776,7 @@ const A = {
     if (!me) return toast('Seu cadastro de jogador não foi encontrado.');
     if (!canPlay()) return toast('Seu acesso está suspenso.');
     const mine = slotsOf(S.D, b.dataset.id).find(s => s.player_id === me.id);
-    await run(() => S.api.pick(S.D, b.dataset.id, b.dataset.team, +b.dataset.slot, me.id), mine && mine.confirmed ? `Você mudou para ${TEAM[b.dataset.team]} · ${SLOT_NAME[b.dataset.slot]}.` : `Vaga ${TEAM[b.dataset.team]} · ${SLOT_NAME[b.dataset.slot]} com seu nome. Agora confirme.`);
+    await run(() => S.api.pick(S.D, b.dataset.id, b.dataset.team, +b.dataset.slot, me.id), mine && mine.confirmed ? `Você mudou para ${TEAM[b.dataset.team]} · ${slotNm(b.dataset.id, +b.dataset.slot)}.` : `Vaga ${TEAM[b.dataset.team]} · ${slotNm(b.dataset.id, +b.dataset.slot)} com seu nome. Agora confirme.`);
   },
   async confirm(b) {
     const me = myPlayer();
@@ -750,18 +784,18 @@ const A = {
   },
   async release(b) { await run(() => S.api.release(b.dataset.id, myPlayer().id), 'Vaga liberada.'); },
   async takespot(b) {
-    const sp = S.ui.menu.sp, team = sp.replace(/\d/, ''), slot = +sp.slice(-1);
+    const { team, slot } = spParse(S.ui.menu.sp);
     S.ui.menu = null;
     await run(() => S.api.place(b.dataset.id, team, slot, myPlayer().id, false), 'Você está na vaga. Agora confirme.');
   },
   async sub(b) {
     const mid = b.dataset.id, pid = b.dataset.p, t = b.dataset.t, sl = +b.dataset.s, out = grid(S.D, mid)[t][sl];
     S.ui.menu = S.ui.bmenu = null;
-    await run(() => S.api.place(mid, t, sl, pid), `${first(player(pid).full_name)} entrou: ${TEAM[t]} · ${SLOT_NAME[sl]}.${out && out.player_id !== pid ? ` ${first(player(out.player_id).full_name)} foi para o banco.` : ''}`);
+    await run(() => S.api.place(mid, t, sl, pid), `${first(player(pid).full_name)} entrou: ${TEAM[t]} · ${slotNm(mid, sl)}.${out && out.player_id !== pid ? ` ${first(player(out.player_id).full_name)} foi para o banco do ${TEAM[t]}.` : ''}`);
   },
   async tobench(b) {
     S.ui.menu = S.ui.bmenu = null;
-    await run(() => S.api.place(b.dataset.id, 'banco', 0, b.dataset.p), `${first(player(b.dataset.p).full_name)} foi para o banco.`);
+    await run(() => S.api.place(b.dataset.id, 'banco', 0, b.dataset.p, null, b.dataset.side || null), `${first(player(b.dataset.p).full_name)} foi para o banco${b.dataset.side ? ' do ' + TEAM[b.dataset.side] : ''}.`);
   },
   async benchjoin(b) {
     if (!myPlayer()) return toast('Seu cadastro de jogador não foi encontrado.');
@@ -773,9 +807,9 @@ const A = {
   async admplace(b) {
     const pid = val('#adm_p');
     if (!pid) return toast('Escolha o jogador.');
-    const sp = S.ui.menu.sp, team = sp.replace(/\d/, ''), slot = +sp.slice(-1), c = b.dataset.c === '1', nm = first(player(pid).full_name);
+    const { team, slot } = spParse(S.ui.menu.sp), c = b.dataset.c === '1', nm = first(player(pid).full_name);
     S.ui.menu = null;
-    await run(() => S.api.place(b.dataset.id, team, slot, pid, c), `${nm} em ${TEAM[team]} · ${SLOT_NAME[slot]}${c ? ', com presença confirmada.' : '. Falta confirmar.'}`);
+    await run(() => S.api.place(b.dataset.id, team, slot, pid, c), `${nm} em ${TEAM[team]} · ${slotNm(b.dataset.id, slot)}${c ? ', com presença confirmada.' : '. Falta confirmar.'}`);
   },
   async admrelease(b) {
     S.ui.menu = null;
@@ -813,7 +847,7 @@ const A = {
     if (!date) return toast('Escolha a data.');
     if (S.D.matches.some(m => m.date === date)) return toast('Já existe partida nesta data.');
     S.ui.form = null;
-    await run(() => S.api.createMatch(date, time), 'Partida marcada.');
+    await run(() => S.api.createMatch(date, time, val('#f_mode') || 'fut7'), 'Partida marcada.');
   },
   async saveplayer(b) {
     const name = (val('#f_name') || '').trim().replace(/\s+/g, ' ');
@@ -901,6 +935,11 @@ document.addEventListener('click', async e => {
 document.addEventListener('change', async e => {
   const k = e.target.dataset.change;
   if (!k) return;
+  if (k === 'modality') {
+    const mid = e.target.dataset.id, mode = e.target.value;
+    await run(() => S.api.setModality(mid, mode), `Modalidade: ${MODES[mode].label}. Quem não coube em campo foi para o banco.`);
+    return;
+  }
   if (k === 'quickphoto') {
     const f = e.target.files[0], me = myPlayer();
     if (!f || !me) return;

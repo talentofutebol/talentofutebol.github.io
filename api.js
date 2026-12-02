@@ -52,9 +52,10 @@ export async function liveApi() {
     async release(mid, pid) { ok(await sb.from('match_slots').delete().eq('match_id', mid).eq('player_id', pid)); },
     async updatePlayer(id, f) { ok(await sb.from('players').update(f).eq('id', id)); },
     // diretoria
-    async place(mid, team, slot, pid, conf) { ok(await sb.rpc('move_player', { mid, pid, t: team, s: slot, conf: conf ?? null })); },
+    async place(mid, team, slot, pid, conf, side) { ok(await sb.rpc('move_player', { mid, pid, t: team, s: slot, conf: conf ?? null, side: side || null })); },
+    async setModality(mid, mode) { ok(await sb.rpc('set_modality', { mid, mode })); },
     async joinBench(mid) { ok(await sb.rpc('join_bench', { mid })); },
-    async createMatch(date, time) { ok(await sb.from('matches').insert({ date, time })); },
+    async createMatch(date, time, modality) { ok(await sb.from('matches').insert({ date, time, modality: modality || 'fut7' })); },
     async deleteMatch(id) { ok(await sb.from('matches').delete().eq('id', id)); },
     async saveResult(mid, r) {
       ok(await sb.from('matches').update({ status: 'encerrada', score_azul: r.azul, score_vermelho: r.vermelho, mvp: r.mvp || null }).eq('id', mid));
@@ -179,7 +180,7 @@ function demoData() {
   [['azul', 0, 'p0', true], ['azul', 1, 'p3', true], ['azul', 3, 'p9', false], ['azul', 6, 'p12', true], ['vermelho', 0, 'p1', true], ['vermelho', 2, 'p4', true], ['vermelho', 4, 'p10', false], ['vermelho', 6, 'p13', true]]
     .forEach(([team, slot, player_id, confirmed], i) => slots.push({ match_id: 'm8', team, slot, player_id, confirmed, confirmed_at: confirmed ? `2027-03-01T12:${String(10 + i).padStart(2, '0')}:00Z` : null, attended: null, chosen_at: '2027-03-01T12:00:00Z' }));
   // banco de reservas (exemplo)
-  [['p5', '2027-03-01T13:05:00Z'], ['p6', '2027-03-01T13:20:00Z']].forEach(([player_id, at], slot) => slots.push({ match_id: 'm8', team: 'banco', slot, player_id, confirmed: true, confirmed_at: at, attended: null, chosen_at: at }));
+  [['p5', '2027-03-01T13:05:00Z', 'azul'], ['p6', '2027-03-01T13:20:00Z', 'vermelho'], ['p2', '2027-03-01T13:40:00Z', 'azul']].forEach(([player_id, at, played_for], slot) => slots.push({ match_id: 'm8', team: 'banco', slot, player_id, played_for, confirmed: true, confirmed_at: at, attended: null, chosen_at: at }));
   const puns = [{ id: 'x1', player_id: 'p12', date: '2027-02-10', points: 2, reason: 'Chegou atrasado (exemplo)' }];
   const log = [{ id: 1, at: new Date().toISOString(), actor: 'demo-me', entity: 'matches', op: 'UPDATE', detail: { date: '2027-02-24' } }];
   return { players, roles, matches, slots, stats, puns, rules: [], hall: [], log, votes };
@@ -209,31 +210,44 @@ export function demoApi() {
       const gone = D.slots.find(s => s.match_id === mid && s.player_id === pid);
       D.slots = D.slots.filter(s => !(s.match_id === mid && s.player_id === pid));
       if (gone && gone.team !== 'banco') {
-        const b = D.slots.filter(s => s.match_id === mid && s.team === 'banco' && s.confirmed).sort((x, y) => String(x.confirmed_at).localeCompare(String(y.confirmed_at)))[0];
-        if (b) Object.assign(b, { team: gone.team, slot: gone.slot });
+        const b = D.slots.filter(s => s.match_id === mid && s.team === 'banco' && s.confirmed).sort((x, y) => (x.played_for !== gone.team) - (y.played_for !== gone.team) || String(x.confirmed_at).localeCompare(String(y.confirmed_at)))[0];
+        if (b) Object.assign(b, { team: gone.team, slot: gone.slot, played_for: gone.team });
       }
     },
     async updatePlayer(pid, f) { Object.assign(D.players.find(p => p.id === pid), f); },
-    async place(mid, team, slot, pid, conf) {
-      const nb = () => Math.max(-1, ...D.slots.filter(s => s.match_id === mid && s.team === 'banco' && s.slot < 900).map(s => s.slot)) + 1;
-      if (team === 'banco') slot = nb();
-      const a = D.slots.find(s => s.match_id === mid && s.player_id === pid), o = D.slots.find(s => s.match_id === mid && s.team === team && s.slot === slot);
-      const stamp = (s, c) => { if (c != null && c !== s.confirmed) { s.confirmed = c; s.confirmed_at = c ? new Date().toISOString() : null; } };
+    async place(mid, team, slot, pid, conf, side) {
+      const rows = () => D.slots.filter(s => s.match_id === mid), nb = () => Math.max(-1, ...rows().filter(s => s.team === 'banco' && s.slot < 900).map(s => s.slot)) + 1;
+      const a = rows().find(s => s.player_id === pid), now = new Date().toISOString();
+      const stamp = (s, c) => { if (c != null && c !== s.confirmed) { s.confirmed = c; s.confirmed_at = c ? now : null; } };
+      if (team === 'banco') {
+        const bs = side || (a && a.team !== 'banco' ? a.team : a && a.played_for) || 'azul';
+        if (a) { if (a.team !== 'banco') Object.assign(a, { team: 'banco', slot: nb() }); a.played_for = bs; stamp(a, conf); }
+        else D.slots.push({ match_id: mid, team: 'banco', slot: nb(), player_id: pid, played_for: bs, confirmed: !!conf, confirmed_at: conf ? now : null, attended: null });
+        return;
+      }
+      const o = rows().find(s => s.team === team && s.slot === slot);
       if (o && o === a) return stamp(a, conf);
-      const from = a && { team: a.team, slot: a.slot };
-      if (a) { Object.assign(a, { team, slot }); stamp(a, conf); }
-      else D.slots.push({ match_id: mid, team, slot, player_id: pid, confirmed: !!conf, confirmed_at: conf ? new Date().toISOString() : null, attended: null });
-      if (o) Object.assign(o, from || { team: 'banco', slot: nb() });
+      const from = a && a.team !== 'banco' && { team: a.team, slot: a.slot, played_for: a.team };
+      if (a) { Object.assign(a, { team, slot, played_for: team }); stamp(a, conf); }
+      else D.slots.push({ match_id: mid, team, slot, player_id: pid, played_for: team, confirmed: !!conf, confirmed_at: conf ? now : null, attended: null });
+      if (o) Object.assign(o, from || { team: 'banco', slot: nb(), played_for: o.team });
+    },
+    async setModality(mid, mode) {
+      const n = { futsal: 5, fut7: 7, fut11: 11 }[mode], m = D.matches.find(x => x.id === mid);
+      D.slots.filter(s => s.match_id === mid && s.team !== 'banco' && s.slot >= n).forEach((s, k) => Object.assign(s, { played_for: s.team, team: 'banco', slot: 900 + k }));
+      D.slots.filter(s => s.match_id === mid && s.team === 'banco').sort((x, y) => String(x.confirmed_at || '9').localeCompare(String(y.confirmed_at || '9'))).forEach((s, k) => { s.slot = k; });
+      m.modality = mode;
     },
     async joinBench(mid) {
-      const me = D.players.find(p => p.user_id === uid), nb = Math.max(-1, ...D.slots.filter(s => s.match_id === mid && s.team === 'banco').map(s => s.slot)) + 1;
+      const me = D.players.find(p => p.user_id === uid), bench = D.slots.filter(s => s.match_id === mid && s.team === 'banco' && s.player_id !== me.id), nb = Math.max(-1, ...bench.map(s => s.slot)) + 1;
+      const side = bench.filter(s => s.played_for === 'vermelho').length < bench.filter(s => s.played_for === 'azul').length ? 'vermelho' : 'azul';
       const s = D.slots.find(x => x.match_id === mid && x.player_id === me.id), now = new Date().toISOString();
-      if (s) { if (s.team !== 'banco') Object.assign(s, { team: 'banco', slot: nb }); if (!s.confirmed) Object.assign(s, { confirmed: true, confirmed_at: now }); }
-      else D.slots.push({ match_id: mid, team: 'banco', slot: nb, player_id: me.id, confirmed: true, confirmed_at: now, attended: null });
+      if (s) { if (s.team !== 'banco') Object.assign(s, { team: 'banco', slot: nb, played_for: side }); if (!s.confirmed) Object.assign(s, { confirmed: true, confirmed_at: now }); }
+      else D.slots.push({ match_id: mid, team: 'banco', slot: nb, player_id: me.id, played_for: side, confirmed: true, confirmed_at: now, attended: null });
     },
-    async createMatch(date, time) {
+    async createMatch(date, time, modality) {
       if (D.matches.some(m => m.date === date)) err('data');
-      D.matches.push({ id: id('m'), date, time, status: 'agendada' });
+      D.matches.push({ id: id('m'), date, time, status: 'agendada', modality: modality || 'fut7' });
     },
     async deleteMatch(mid) {
       D.matches = D.matches.filter(m => m.id !== mid);

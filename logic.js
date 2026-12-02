@@ -3,6 +3,17 @@ export const POS = ['Goleiro', 'Zagueiro', 'Lateral', 'Meio-campo', 'Atacante'];
 export const POSAB = { Goleiro: 'GOL', Zagueiro: 'ZAG', Lateral: 'LAT', 'Meio-campo': 'MEI', Atacante: 'ATA' };
 export const SLOT_AB = ['GOL', 'ZAG', 'ZAG', 'MEI', 'MEI', 'MEI', 'ATA'];
 export const SLOT_NAME = ['Goleiro', 'Zagueiro', 'Zagueiro', 'Meio-campo', 'Meio-campo', 'Meio-campo', 'Atacante'];
+// Modalidades: vagas por time, siglas, nomes e posição de cada vaga no desenho (x, y em % do lado do Azul; o Vermelho é espelhado).
+export const MODES = {
+  futsal: { label: 'Futsal', n: 5, ab: ['GOL', 'FIX', 'ALA', 'ALA', 'PIV'], name: ['Goleiro', 'Fixo', 'Ala', 'Ala', 'Pivô'],
+    pos: [[50, 92], [50, 78], [20, 68], [80, 68], [50, 58]] },
+  fut7: { label: 'Fut 7', n: 7, ab: SLOT_AB, name: SLOT_NAME,
+    pos: [[50, 93], [28, 81.5], [72, 81.5], [15, 67], [50, 68], [85, 67], [33, 51.5]] },
+  fut11: { label: 'Fut 11', n: 11, ab: ['GOL', 'LAT', 'ZAG', 'ZAG', 'LAT', 'VOL', 'MEI', 'MEI', 'PNT', 'ATA', 'PNT'],
+    name: ['Goleiro', 'Lateral', 'Zagueiro', 'Zagueiro', 'Lateral', 'Volante', 'Meia', 'Meia', 'Ponta', 'Atacante', 'Ponta'],
+    pos: [[50, 95], [12, 83], [36, 86], [64, 86], [88, 83], [50, 76.5], [26, 68], [74, 68], [14, 59], [50, 58], [86, 59]] },
+};
+export const modeOf = (D, mid) => MODES[((D.matches || []).find(m => m.id === mid) || {}).modality] || MODES.fut7;
 export const TEAM = { azul: 'Azul', vermelho: 'Vermelho', banco: 'Banco' };
 export const ROLE = { diretor: 'Diretor', co_diretor: 'Co-Diretor', auxiliar: 'Auxiliar', jogador: 'Jogador', suspenso: 'Suspenso' };
 // Pontuação individual (igual para linha e goleiro; só goleiro defende pênalti). Sem cartões, faltas ou punições.
@@ -30,8 +41,8 @@ export function rulesFor(D, year) {
 }
 export const slotsOf = (D, mid) => D.slots.filter(s => s.match_id === mid);
 export function grid(D, mid) {
-  const g = { azul: Array(7).fill(null), vermelho: Array(7).fill(null) };
-  for (const s of slotsOf(D, mid)) if (g[s.team]) g[s.team][s.slot] = s;
+  const n = modeOf(D, mid).n, g = { azul: Array(n).fill(null), vermelho: Array(n).fill(null) };
+  for (const s of slotsOf(D, mid)) if (g[s.team] && s.slot < n) g[s.team][s.slot] = s;
   return g;
 }
 // banco de reservas na ordem de chegada (quem confirmou primeiro vem antes)
