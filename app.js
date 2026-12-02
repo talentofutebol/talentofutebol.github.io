@@ -25,7 +25,7 @@ const $ = s => document.querySelector(s);
 const root = () => $('#root');
 const player = id => S.D.players.find(p => p.id === id) || { id, full_name: 'Jogador removido', position: '', active: false };
 const myPlayer = () => S.D && S.D.players.find(p => p.user_id === S.uid);
-const roleOf = uid => { const r = S.D.roles.find(x => x.user_id === uid); return !r ? 'jogador' : r.status === 'suspenso' ? 'suspenso' : r.role; };
+const roleOf = uid => { if (!S.D) return 'jogador'; const r = S.D.roles.find(x => x.user_id === uid); return !r ? 'jogador' : r.status === 'suspenso' ? 'suspenso' : r.role; };
 const role = () => roleOf(S.uid);
 const isAdmin = () => ['diretor', 'co_diretor'].includes(role());
 const isAux = () => role() === 'auxiliar';
@@ -41,7 +41,11 @@ function avatar(p, cls = '') { return `<span class="av ${cls}">${okPhoto(p.photo
 function toast(t) { const e = $('#toast'); e.textContent = t; e.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => e.hidden = true, 3200); }
 const say = e => toast(e && e.code === '23505' ? 'Essa vaga acabou de ser ocupada. Escolha outra.' : e && /row-level|permission|policy/i.test(e.message) ? 'Seu cargo não permite essa ação.' : e && e.message && e.message.length < 120 ? e.message : 'Não foi possível salvar. Confira a conexão.');
 
-async function reload() { try { S.D = await S.api.load(isAdmin()); } catch (e) { console.error(e); } render(); }
+async function reload() {
+  try { const D = await S.api.load(false); S.D = D; if (isAdmin()) S.D.log = (await S.api.load(true)).log; S.loadErr = ''; }
+  catch (e) { console.error(e); S.loadErr = 'Não foi possível carregar os dados. Confira a internet e recarregue a página.'; }
+  render();
+}
 
 /* ---------- rotas ---------- */
 function go(r) { S.route = r; S.ui.drawer = false; S.ui.sheet = false; S.ui.menu = null; S.ui.form = null; try { history.replaceState(null, '', '#' + r); } catch {} render(); scrollTo(0, 0); }
@@ -352,7 +356,7 @@ function authView(err = '') {
 function render() {
   if (!S.api) return;
   if (!S.uid) { root().innerHTML = authView(S.authErr); return; }
-  if (!S.D) { root().innerHTML = `<main><div class="skeleton"></div><div class="skeleton"></div></main>`; return; }
+  if (!S.D) { root().innerHTML = S.loadErr ? `<div class="auth"><div class="auth-box"><div class="auth-title"><img src="icon.svg" alt=""><h1>Futebol do <b>Gordo</b></h1><p>${esc(S.loadErr)}</p></div><button class="btn primary" onclick="location.reload()">Recarregar</button><button class="btn ghost" data-act="signout">Sair da conta</button></div></div>` : `<main><div class="skeleton"></div><div class="skeleton"></div></main>`; return; }
   const [v, ...rest] = S.route.split('-'), id = rest.join('-');
   const html = (V[v] || V.inicio)(id);
   const keep = document.activeElement && document.activeElement.id, y = scrollY;

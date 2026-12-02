@@ -122,7 +122,7 @@ button.item,a.item{background:none;border-left:0;border-right:0;border-bottom:0;
 .stat b{font:800 1.6rem/1 var(--display)}.stat span{font-size:.72rem;color:var(--muted)}
 .empty{display:grid;gap:10px;justify-items:start;padding:4px 0}
 .empty p{color:var(--muted)}
-.skeleton{height:88px;border-radius:var(--r-lg);background:linear-gradient(90deg,var(--surface),var(--surface-2),var(--surface));background-size:200% 100%;animation:sk 1.2s linear infinite}
+.skeleton{height:88px;border-radius:var(--r-lg);border:1px solid var(--line);background:linear-gradient(90deg,var(--surface-2),#ece6d4,var(--surface-2));background-size:200% 100%;animation:sk 1.2s linear infinite}
 @keyframes sk{to{background-position:-200% 0}}
 
 /* ---------- início ---------- */
