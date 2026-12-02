@@ -1489,3 +1489,54 @@ main.enter .cols>div:last-child>* { animation-delay: .1s; }
 .draw-btn { min-width: 180px; }
 .draw-btn .i { transition: transform .5s var(--ease); }
 @media (hover:hover) { .draw-btn:hover .i { transform: rotate(180deg); } }
+
+/* celular: tudo um pouco mais compacto, com mais respiro na tela (alvos de toque continuam >= 40px; campos em 16px para o iPhone não dar zoom) */
+@media (max-width: 600px) {
+  body { font-size: 15px; }
+  main { gap: 12px; padding-top: 12px; padding-bottom: calc(92px + env(safe-area-inset-bottom)); }
+  h1 { font-size: 1.85rem; } h2 { font-size: 1.45rem; }
+  .panel h3, .panel-head h3, .next h3 { font-size: 1.1rem; }
+  .panel { padding: 12px; gap: 10px; border-radius: 16px; }
+  .pagehead p { font-size: .88rem; }
+  .item { gap: 10px; padding: 8px 0; }
+  .av { width: 36px; height: 36px; font-size: .9rem; }
+  .av.lg { width: 64px; height: 64px; }
+  .big-n { font-size: 1.35rem; }
+  .btn { min-height: 42px; padding: 8px 14px; font-size: .95rem; }
+  .btn.sm { min-height: 38px; }
+  .btn.big { min-height: 48px; font-size: 1.1rem; }
+  input, select, textarea { min-height: 42px; padding: 8px 12px; }
+  .top { padding-top: calc(4px + env(safe-area-inset-top)); padding-bottom: 4px; }
+  .tabbar { padding: 4px; border-radius: 18px; bottom: calc(8px + env(safe-area-inset-bottom)); }
+  .tabbar a { min-height: 46px; padding: 4px; font-size: 11px; }
+  .actionbar { padding: 10px; gap: 6px; bottom: calc(72px + env(safe-area-inset-bottom)); }
+  .actionbar .hint { font-size: .8rem; }
+  .steps { font-size: .8rem; }
+  .hero-card { min-height: 0; padding: 14px 14px 0; border-radius: 18px; }
+  .hero-card h1 { font-size: clamp(1.35rem, 6.2vw, 1.8rem); }
+  .hero-card p { font-size: .85rem; margin-top: 4px; }
+  .hero-mascot { width: 78px; }
+  .hero-tx { padding-bottom: 12px; }
+  .when { font-size: 2.1rem; }
+  .counts { gap: 6px; } .counts div { padding: 8px; } .counts b { font-size: 1.4rem; } .counts span { font-size: .72rem; }
+  .meter { height: 24px; } .meter span { font-size: .72rem; }
+  .score b { font-size: 2.3rem; } .score .team { padding: 6px; font-size: .85rem; }
+  .kpi { padding: 10px; } .kpi b { font-size: 1.6rem; } .kpi span { font-size: .78rem; }
+  .stat { padding: 8px 2px; } .stat b { font-size: 1.2rem; } .stat span { font-size: 11px; }
+  .msum { padding: 10px 12px; gap: 8px; } .msum>div:first-child b, .msum-n b { font-size: 1.2rem; white-space: nowrap; } .msum-n { gap: 10px; } .msum-n span { font-size: 11px; }
+  .stadium { padding: 8px; gap: 8px; border-radius: 18px; }
+  .pitch-head { font-size: .85rem; }
+  .dugout-seats { grid-auto-columns: 62px; padding: 8px; gap: 6px; }
+  .seat-ph { width: 40px; height: 40px; }
+  .seat::before { top: 14px; }
+  .seat-you { top: 32px; }
+  .dugout-roof { padding: 5px 8px 4px; } .dugout-plate { font-size: .75rem; padding: 2px 8px; }
+  .draw-box { padding: 10px; gap: 6px; } .power span b { font-size: 1.2rem; }
+  .vote-grid { grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 6px; }
+  .vote-opt { padding: 8px 4px; font-size: .8rem; }
+  .vote-win { padding: 10px; } .vote-win b { font-size: 1.2rem; }
+  .sheet-inline.pop { padding: 12px; gap: 10px; } .pop-name { font-size: 1.25rem; }
+  .sub-chip { padding: 5px 6px; } .subs-row { grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); }
+  .tiles { gap: 8px; } .tile { padding: 10px; }
+  .res-row { padding: 8px 0; }
+}
