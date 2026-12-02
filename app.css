@@ -358,3 +358,5 @@ button.item,a.item{background:none;border-left:0;border-right:0;border-bottom:0;
 .ph-edit:focus-within{outline:2px solid var(--azul-ink);outline-offset:3px}
 @media (hover:hover){.ph-edit:hover .av{filter:brightness(.92)}}
 :root[data-theme="dark"] .ph-edit .cam{color:#fff}
+.brand img,.auth-title img{border-radius:30%;object-fit:cover}
+.auth-title img.logo-art{width:min(260px,70vw);height:auto;border-radius:18px;display:block;margin:0 auto 8px}
