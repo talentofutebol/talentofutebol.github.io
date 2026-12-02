@@ -9,23 +9,37 @@ export const DEF_RULES = { vit: 3, emp: 1, der: 0, gol: 2, ass: 2, craque: 5, sg
 export const RULE_NAMES = { vit: 'Vitória', emp: 'Empate', der: 'Derrota', gol: 'Gol', ass: 'Assistência', craque: 'Craque da partida', sg: 'Goleiro sem sofrer gol', def: 'Cada defesa', falta: 'Falta sem justificativa' };
 
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-export const today = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
+export const today = () => {
+  const d = new Date();
+  return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
+};
 export const fdate = d => new Date(d + 'T12:00').toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit' }).replace('.', '');
 export const fmonth = m => new Date(m + '-15T12:00').toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
 export const hhmm = t => String(t || '20:00').slice(0, 5);
 export const first = n => String(n || '').trim().split(/\s+/)[0];
 export const okPhoto = p => typeof p === 'string' && /^data:image\/jpeg;base64,[\w+/=]+$/.test(p);
 
-export function rulesFor(D, year) { const r = D.rules.find(x => String(x.year) === String(year)); return { ...DEF_RULES, ...(r ? r.rules : {}) }; }
+export function rulesFor(D, year) {
+  const r = D.rules.find(x => String(x.year) === String(year));
+  return { ...DEF_RULES, ...(r ? r.rules : {}) };
+}
 export const slotsOf = (D, mid) => D.slots.filter(s => s.match_id === mid);
-export function grid(D, mid) { const g = { azul: Array(7).fill(null), vermelho: Array(7).fill(null) }; for (const s of slotsOf(D, mid)) g[s.team][s.slot] = s; return g; }
+export function grid(D, mid) {
+  const g = { azul: Array(7).fill(null), vermelho: Array(7).fill(null) };
+  for (const s of slotsOf(D, mid)) g[s.team][s.slot] = s;
+  return g;
+}
 export const played = s => s.attended === true || (s.attended == null && s.confirmed);
 
 export function matchStats(D, mid) {
   const out = {};
   for (const e of D.stats) if (e.match_id === mid) {
     const o = out[e.player_id] || (out[e.player_id] = { g: 0, a: 0, d: 0, gs: 0, aux: 0 });
-    o.g += e.goals; o.a += e.assists; o.d += e.saves; o.gs += e.conceded; if (e.source === 'auxiliar') o.aux++;
+    o.g += e.goals;
+    o.a += e.assists;
+    o.d += e.saves;
+    o.gs += e.conceded;
+    if (e.source === 'auxiliar') o.aux++;
   }
   return out;
 }
@@ -45,24 +59,47 @@ export function compute(D, filter = () => true) {
         const t = get(s.player_id), x = st[s.player_id] || { g: 0, a: 0, d: 0, gs: 0 };
         const mine = sc[s.team], other = sc[s.team === 'azul' ? 'vermelho' : 'azul'];
         const res = mine > other ? 'v' : mine < other ? 'd' : 'e';
-        t.j++; t[res]++; t.g += x.g; t.a += x.a; t.def += x.d;
+        t.j++;
+        t[res]++;
+        t.g += x.g;
+        t.a += x.a;
+        t.def += x.d;
         let p = res === 'v' ? R.vit : res === 'e' ? R.emp : R.der;
         p += x.g * R.gol + x.a * R.ass + x.d * R.def;
-        if (s.slot === 0) { t.gk++; t.gs += other; if (!other) { t.sg++; p += R.sg; } }
-        if (m.mvp === s.player_id) { t.cr++; p += R.craque; }
+        if (s.slot === 0) {
+          t.gk++;
+          t.gs += other;
+          if (!other) {
+            t.sg++;
+            p += R.sg;
+          }
+        }
+        if (m.mvp === s.player_id) {
+          t.cr++;
+          p += R.craque;
+        }
         ev.push({ id: s.player_id, date: m.date, p });
       } else if (s.confirmed && s.attended === false) {
         const t = get(s.player_id);
-        if (s.absence_reason) t.just++; else { t.faltas++; ev.push({ id: s.player_id, date: m.date, p: R.falta }); }
+        if (s.absence_reason) t.just++; else {
+          t.faltas++;
+          ev.push({ id: s.player_id, date: m.date, p: R.falta });
+        }
       }
     }
   }
   for (const x of D.puns) if (!x.voided_reason && filter(x.date)) ev.push({ id: x.player_id, date: x.date, p: -Math.abs(x.points) });
   ev.sort((a, b) => a.date.localeCompare(b.date)).forEach(e => {
-    const t = get(e.id); t.pts += e.p; const h = t.hist, l = h[h.length - 1];
+    const t = get(e.id);
+    t.pts += e.p;
+    const h = t.hist, l = h[h.length - 1];
     if (l && l.date === e.date) l.total = t.pts; else h.push({ date: e.date, total: t.pts });
   });
-  Object.values(T).forEach(t => { const n = t.j + t.faltas; t.pres = n ? Math.round(100 * t.j / n) : 0; t.apr = t.j ? Math.round(100 * (3 * t.v + t.e) / (3 * t.j)) : 0; });
+  Object.values(T).forEach(t => {
+    const n = t.j + t.faltas;
+    t.pres = n ? Math.round(100 * t.j / n) : 0;
+    t.apr = t.j ? Math.round(100 * (3 * t.v + t.e) / (3 * t.j)) : 0;
+  });
   return T;
 }
 
@@ -101,8 +138,14 @@ export function winners(D, month) {
 export function photoFromFile(file) {
   return new Promise((ok, no) => {
     const u = URL.createObjectURL(file), img = new Image();
-    img.onload = () => { const c = document.createElement('canvas'); c.width = c.height = 160; const m = Math.min(img.width, img.height);
-      c.getContext('2d').drawImage(img, (img.width - m) / 2, (img.height - m) / 2, m, m, 0, 0, 160, 160); URL.revokeObjectURL(u); ok(c.toDataURL('image/jpeg', .8)); };
+    img.onload = () => {
+      const c = document.createElement('canvas');
+      c.width = c.height = 160;
+      const m = Math.min(img.width, img.height);
+      c.getContext('2d').drawImage(img, (img.width - m) / 2, (img.height - m) / 2, m, m, 0, 0, 160, 160);
+      URL.revokeObjectURL(u);
+      ok(c.toDataURL('image/jpeg', .8));
+    };
     img.onerror = () => no(new Error('foto'));
     img.src = u;
   });
