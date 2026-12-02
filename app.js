@@ -1,6 +1,6 @@
-import { liveApi, demoApi } from './api.js?v=16';
+import { liveApi, demoApi } from './api.js?v=17';
 import { POS, POSAB, SLOT_AB, SLOT_NAME, TEAM, ROLE, DEF_RULES, RULE_NAMES, RANKS, HALL, esc, today, fdate, fmonth, hhmm, first, okPhoto,
-  rulesFor, slotsOf, grid, played, matchStats, compute, order, winners, photoFromFile } from './logic.js?v=16';
+  rulesFor, slotsOf, grid, played, matchStats, compute, order, winners, photoFromFile } from './logic.js?v=17';
 
 /* ---------- ícones (traço único, estilo Lucide) ---------- */
 const P = {
@@ -375,11 +375,11 @@ function sheet() {
 /* ---------- entrar / criar conta ---------- */
 function authView(err = '') {
   const up = S.authMode === 'up';
-  const mini = (cls, n, pos, name, d) => `<div class="mc ${cls}" style="--d:${d}s"><b>${n}</b><small>${pos}</small><i>${cls === 'free' ? '' : cls.includes('you') ? '<img src="personagem-rosto.svg" alt="">' : ic('person')}</i><u>${name}</u></div>`;
+  const mini = (cls, n, pos, name, d, x, y, z) => `<div class="mc ${cls}" style="--d:${d};--x:${x}%;--y:${y}%;--z:${z}"><div class="mc-in"><b>${n}</b><small>${pos}</small><i>${cls === 'free' ? ic('plus') : cls.includes('you') ? '<img src="personagem-rosto.svg" alt="">' : ic('person')}</i><u>${name}</u></div></div>`;
   return `<div class="auth">
-    <section class="auth-hero" aria-hidden="true">
+    <section class="auth-hero" aria-hidden="true"><span class="ah-grid"></span>
       <div class="ah-pitch"><span class="ah-line"></span><span class="ah-circle"></span><span class="ah-box t"></span><span class="ah-box b"></span><span class="ah-ball"></span></div>
-      <div class="ah-cards">${mini('vm', 88, 'GOL', 'Rafa', 0)}${mini('az you', 91, 'ATA', 'Você?', .6)}${mini('free', '', 'MEI', 'Livre', 1.2)}</div>
+      <div class="ah-cards">${mini('vm', 88, 'GOL', 'Rafa', 0, 50, 17, .6)}${mini('vm', 84, 'ZAG', 'Thiago', 1, 24, 36, .9)}${mini('free', '', 'MEI', 'Livre', 2, 76, 36, .9)}${mini('az you', 91, 'ATA', 'Você?', 3, 50, 57, 1.4)}${mini('az', 86, 'MEI', 'Bruno', 4, 25, 79, 1.1)}${mini('az', 85, 'ZAG', 'Caio', 5, 75, 79, 1.1)}</div><span class="ah-scan"></span>
     </section>
     <form class="auth-box" data-form="auth" novalidate>
     <div class="auth-title"><img class="logo-art" src="personagem.svg" alt=""><h1>Talento <b>Futebol</b></h1><p>Acabou o “eu joguei bem”. Agora tem número para provar!</p>
@@ -470,6 +470,10 @@ const A = {
   async demo() { S.api = demoApi(); S.uid = 'demo-me'; S.ui.season = '2027'; S.D = await S.api.load(); go('jogos'); toast('Demonstração: nada é salvo.'); },
   exitdemo() { location.hash = ''; location.reload(); },
 };
+document.addEventListener('pointermove', e => {
+  const h = e.target.closest && e.target.closest('.auth-hero'); if (!h || e.pointerType !== 'mouse') return;
+  const r = h.getBoundingClientRect(); h.style.setProperty('--mx', ((e.clientX - r.left) / r.width - .5).toFixed(3)); h.style.setProperty('--my', ((e.clientY - r.top) / r.height - .5).toFixed(3));
+});
 document.addEventListener('click', async e => {
   const g = e.target.closest('[data-go]'); if (g) { e.preventDefault(); return go(g.dataset.go); }
   const b = e.target.closest('[data-act]'); if (!b || b.disabled || A.busy) return;
