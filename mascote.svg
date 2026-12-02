@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+  <rect width="120" height="120" rx="28" fill="#17150f"/>
+  <circle cx="60" cy="64" r="46" fill="#ffc61a" opacity=".14"/>
+  <!-- pernas e chuteiras -->
+  <rect x="44" y="92" width="11" height="14" rx="5" fill="#f1c7a0"/>
+  <rect x="64" y="92" width="11" height="12" rx="5" fill="#f1c7a0" transform="rotate(-18 69 98)"/>
+  <path d="M38 104h18a3 3 0 0 1 3 3v1H36a2 2 0 0 1 2-4z" fill="#fff"/>
+  <path d="M66 100l11-3a3 3 0 0 1 3.6 2.2l.2 1-14 3.6z" fill="#fff"/>
+  <!-- bola -->
+  <circle cx="85" cy="100" r="9.5" fill="#fff"/>
+  <path d="M85 95.2l4 2.9-1.5 4.7h-5l-1.5-4.7z" fill="#17150f"/>
+  <!-- short -->
+  <path d="M38 84h44l-3 13H64l-4-5-4 5H41z" fill="#2f2b22"/>
+  <!-- barriga / camisa -->
+  <ellipse cx="60" cy="72" rx="29" ry="22" fill="#ffc61a"/>
+  <path d="M33 68c-6 2-9 8-8 13l8 1z" fill="#ffc61a"/>
+  <path d="M87 66c7 1 11 6 10 12l-9 1z" fill="#ffc61a"/>
+  <circle cx="29" cy="83" r="5" fill="#f1c7a0"/>
+  <circle cx="93" cy="80" r="5" fill="#f1c7a0"/>
+  <text x="60" y="84" text-anchor="middle" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="17" fill="#17150f">10</text>
+  <path d="M52 51h16l-8 7z" fill="#17150f"/>
+  <!-- cabeça -->
+  <circle cx="60" cy="38" r="17" fill="#f1c7a0"/>
+  <path d="M43 36c0-11 8-17 17-17s17 6 17 15c-4-4-9-5-13-4-5-3-14-2-21 6z" fill="#3a2a1d"/>
+  <rect x="42" y="31" width="36" height="5" rx="2.5" fill="#e23444"/>
+  <circle cx="53" cy="40" r="2.2" fill="#17150f"/>
+  <circle cx="67" cy="40" r="2.2" fill="#17150f"/>
+  <circle cx="49" cy="46" r="3" fill="#ef8f7a" opacity=".6"/>
+  <circle cx="71" cy="46" r="3" fill="#ef8f7a" opacity=".6"/>
+  <path d="M53 46c3 4 11 4 14 0" fill="none" stroke="#17150f" stroke-width="2.4" stroke-linecap="round"/>
+</svg>
