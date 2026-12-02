@@ -1,12 +1,12 @@
 // Talento Futebol — app (telas, ações e renderização).
 // Mapa do arquivo: ícones → tema → estado e auxiliares → rotas → moldura (topo, menu, barra) →
 // ranking → campo e cartinhas → telas (V.*) → formulários → Diretoria → perfil → entrar → render → ações (A.*) → eventos → início.
-import { liveApi, demoApi } from './api.js?v=28';
-import { MASCOT } from './mascot.js?v=28';
+import { liveApi, demoApi } from './api.js?v=29';
+import { MASCOT } from './mascot.js?v=29';
 import {
   POS, POSAB, SLOT_AB, SLOT_NAME, TEAM, ROLE, DEF_RULES, RULE_NAMES, GK_WEIGHTS, GK_MIN, RANKS, HALL, esc, today, fdate, fmonth, hhmm, first, okPhoto,
-  rulesFor, slotsOf, grid, played, matchStats, compute, order, winners, photoFromFile
-} from './logic.js?v=28';
+  rulesFor, slotsOf, grid, benchOf, fieldOf, played, matchStats, compute, order, winners, photoFromFile
+} from './logic.js?v=29';
 
 /* ---------- ícones (traço único, estilo Lucide) ---------- */
 const P = {
@@ -89,7 +89,7 @@ function go(r) {
   S.route = r;
   S.ui.drawer = false;
   S.ui.sheet = false;
-  S.ui.menu = null;
+  S.ui.menu = S.ui.bmenu = null;
   S.ui.form = null;
   try { history.replaceState(null, '', '#' + r); } catch {}
   render();
@@ -129,10 +129,17 @@ const panelHead = (icon, t, right = '') => `<div class="panel-head"><h3>${ic(ico
 const seasonSel = () => `<label class="season"><span class="sr">Temporada</span><select data-change="season" aria-label="Temporada">${seasons().map(y => `<option ${y === season() ? 'selected' : ''}>${esc(y)}</option>`).join('')}</select></label>`;
 
 const inviteURL = () => location.origin + location.pathname;
+// nome da posição: "Azul · Zagueiro" ou "Banco · reserva 2"
+function spotName(s) {
+  if (s.team !== 'banco') return `${TEAM[s.team]} · ${SLOT_NAME[s.slot]}`;
+  const i = benchOf(S.D, s.match_id).findIndex(x => x.player_id === s.player_id);
+  return `banco de reservas${i >= 0 ? ` (reserva ${i + 1})` : ''}`;
+}
 function myStatus(m) {
   const me = myPlayer();
   if (!me) return null;
   const s = slotsOf(S.D, m.id).find(x => x.player_id === me.id);
+  if (s && s.team === 'banco') return s.confirmed ? { k: 'ok', t: `Você está confirmado no ${spotName(s)}.` } : { k: 'hold', t: `Você está no ${spotName(s)}. Falta confirmar.` };
   return !s ? { k: 'none', t: 'Você ainda não escolheu sua vaga.' } : s.confirmed ? { k: 'ok', t: `Você está confirmado no ${TEAM[s.team]} · ${SLOT_NAME[s.slot]}.` } : { k: 'hold', t: `Sua vaga no ${TEAM[s.team]} · ${SLOT_NAME[s.slot]} está guardada. Falta confirmar.` };
 }
 
@@ -190,7 +197,7 @@ function pitch(m) {
     <svg class="lines" viewBox="0 0 100 200" preserveAspectRatio="none" aria-hidden="true"><g fill="none" stroke="${W}" stroke-width="1.5">${['<rect x="3" y="3" width="94" height="194"/>', '<line x1="3" y1="100" x2="97" y2="100"/>', '<circle cx="50" cy="100" r="13"/>', '<rect x="22" y="3" width="56" height="28"/>', '<rect x="37" y="3" width="26" height="10"/>', '<rect x="22" y="169" width="56" height="28"/>', '<rect x="37" y="187" width="26" height="10"/>', '<path d="M40 31a11 11 0 0 0 20 0M40 169a11 11 0 0 1 20 0"/>'].map(s => s.replace('/>', ' vector-effect="non-scaling-stroke"/>')).join('')}</g></svg>
     <span class="ball"></span><span class="side v">VERMELHO</span><span class="side a">AZUL</span>
     ${[0, 1, 2, 3, 4, 5, 6].map(i => put('vermelho', i)).join('')}${[0, 1, 2, 3, 4, 5, 6].map(i => put('azul', i)).join('')}
-  </div>${cardMenu(m)}</section>`;
+  </div>${benchHTML(m, T)}${cardMenu(m)}${benchMenu(m)}</section>`;
 }
 function cardMenu(m) {
   if (!isAdmin() || !S.ui.menu || S.ui.menu.m !== m.id || m.status !== 'agendada') return '';
@@ -198,19 +205,52 @@ function cardMenu(m) {
   const p = row && player(row.player_id), me = myPlayer(), rows = slotsOf(S.D, m.id);
   const where = pid => {
     const r = rows.find(x => x.player_id === pid);
-    return r ? ` (está em ${TEAM[r.team]} · ${SLOT_NAME[r.slot]})` : '';
+    return r ? ` (está no ${spotName(r)})` : '';
   };
   const opts = S.D.players.filter(x => x.active && (!p || x.id !== p.id)).sort((a, b) => a.full_name.localeCompare(b.full_name, 'pt-BR'))
     .map(x => `<option value="${esc(x.id)}">${esc(x.full_name)}${where(x.id)}</option>`).join('');
   const head = `<div class="row"><span class="grow"><small class="pop-k ${team}">${TEAM[team]} · ${SLOT_NAME[slot]}</small><b class="pop-name">${p ? esc(p.full_name) : 'Vaga livre'}</b>${p ? `<small class="pop-st ${row.confirmed ? 'ok' : ''}">${row.confirmed ? 'Presença confirmada' : 'Ainda não confirmou'}</small>` : ''}</span><button class="icon-btn" data-act="menuclose" aria-label="Fechar">${ic('x')}</button></div>`;
-  const cur = p ? `<div class="wrap"><button class="btn ${row.confirmed ? '' : 'primary '}sm" data-act="admconfirm" data-id="${esc(m.id)}" data-p="${esc(p.id)}" data-v="${row.confirmed ? '0' : '1'}">${row.confirmed ? 'Tirar presença' : 'Confirmar presença'} de ${esc(first(p.full_name))}</button><button class="btn danger sm" data-act="admrelease" data-id="${esc(m.id)}" data-p="${esc(p.id)}">Tirar da vaga</button></div>` : '';
+  const cur = p ? `<div class="wrap"><button class="btn ${row.confirmed ? '' : 'primary '}sm" data-act="admconfirm" data-id="${esc(m.id)}" data-p="${esc(p.id)}" data-v="${row.confirmed ? '0' : '1'}">${row.confirmed ? 'Tirar presença' : 'Confirmar presença'} de ${esc(first(p.full_name))}</button><button class="btn sm" data-act="tobench" data-id="${esc(m.id)}" data-p="${esc(p.id)}">${ic('users')}Mandar para o banco</button><button class="btn danger sm" data-act="admrelease" data-id="${esc(m.id)}" data-p="${esc(p.id)}">Tirar da vaga</button></div>` : '';
+  const bench = benchOf(S.D, m.id);
+  const subs = bench.length ? `<div class="subs"><span class="subs-t">${ic('users')}${p ? `Substituir ${esc(first(p.full_name))} por um reserva` : 'Puxar um reserva para esta vaga'}</span><div class="subs-row">${bench.map((r, i) => { const q = player(r.player_id); return `<button class="sub-chip" data-act="sub" data-id="${esc(m.id)}" data-p="${esc(q.id)}" data-t="${team}" data-s="${slot}">${avatar(q)}<span><b>${esc(q.nickname || first(q.full_name))}</b><small>Reserva ${i + 1}${r.confirmed ? '' : ' · não confirmou'}</small></span></button>`; }).join('')}</div></div>` : '';
   const put = opts ? `<label class="field"><span>${p ? 'Trocar por outro jogador' : 'Colocar jogador nesta vaga'}</span><select id="adm_p">${opts}</select></label>
     <div class="wrap"><button class="btn primary sm" data-act="admplace" data-id="${esc(m.id)}" data-c="1">Colocar com presença confirmada</button><button class="btn sm" data-act="admplace" data-id="${esc(m.id)}" data-c="0">Colocar sem confirmar</button>${me && (!p || me.id !== p.id) ? `<button class="btn ghost sm" data-act="takespot" data-id="${esc(m.id)}">Colocar eu aqui</button>` : ''}</div>` : '';
-  return `<div class="pop-scrim" data-act="menuclose" aria-hidden="true"></div><div class="sheet-inline pop" role="dialog" aria-modal="true" aria-label="Opções da vaga">${head}${cur}${put}</div>`;
+  return `<div class="pop-scrim" data-act="menuclose" aria-hidden="true"></div><div class="sheet-inline pop" role="dialog" aria-modal="true" aria-label="Opções da vaga">${head}${cur}${subs}${put}</div>`;
+}
+/* ---------- banco de reservas ---------- */
+function benchHTML(m, T) {
+  const b = benchOf(S.D, m.id), adm = isAdmin() && m.status === 'agendada', me = myPlayer();
+  if (!b.length && m.status === 'encerrada') return '';
+  const cards = b.map((s, i) => {
+    const p = player(s.player_id), t = T[p.id] || { pts: 0 }, conf = m.status === 'encerrada' ? played(s) : s.confirmed, sel = S.ui.bmenu && S.ui.bmenu.m === m.id && S.ui.bmenu.p === p.id;
+    const attrs = adm ? `data-act="benchmenu" data-id="${esc(m.id)}" data-p="${esc(p.id)}" aria-label="Reserva ${i + 1}: ${esc(p.full_name)}${conf ? ', confirmado' : ''}: abrir opções"` : `data-go="jogador-${esc(p.id)}" aria-label="Reserva ${i + 1}: ${esc(p.full_name)}${conf ? ', confirmado' : ''}"`;
+    return `<div class="bench-spot"><button class="card banco${conf ? '' : ' hold'}${sel ? ' selected' : ''}" ${attrs}>
+      ${m.status === 'agendada' ? (conf ? `<span class="tick">${ic('check')}</span>` : '<span class="tick wait" aria-hidden="true">…</span>') : ''}
+      <div class="shield"><div class="face"><span class="rt"><b class="num">${fmtN(t.pts)}</b><span>${POSAB[p.position] || 'RES'}</span></span>
+      <span class="ph">${okPhoto(p.photo) ? `<img src="${p.photo}" alt="">` : esc(p.full_name.slice(0, 2).toUpperCase())}</span><span class="nm">${esc(p.nickname || first(p.full_name))}</span></div></div>
+      ${me && me.id === p.id ? '<span class="you">VOCÊ</span>' : ''}</button><span class="bench-n">Reserva ${i + 1}</span></div>`;
+  }).join('');
+  return `<div class="bench" role="group" aria-label="Banco de reservas"><div class="bench-head"><b>${ic('users')}Banco de reservas</b><small>${b.length ? `${b.length} na ordem de chegada` : 'vazio'}</small></div>
+    ${b.length ? `<div class="bench-row">${cards}</div>` : '<p class="muted small">Quando as 14 vagas encherem, quem confirmar depois entra aqui, na ordem de chegada.</p>'}
+    ${m.status === 'agendada' ? '<p class="muted small">Quem confirma primeiro começa jogando, mas a escalação é livre: dá para trocar e substituir a qualquer momento.</p>' : ''}</div>`;
+}
+function benchMenu(m) {
+  if (!isAdmin() || !S.ui.bmenu || S.ui.bmenu.m !== m.id || m.status !== 'agendada') return '';
+  const b = benchOf(S.D, m.id), i = b.findIndex(x => x.player_id === S.ui.bmenu.p), row = b[i];
+  if (!row) return '';
+  const p = player(row.player_id), g = grid(S.D, m.id);
+  const head = `<div class="row"><span class="grow"><small class="pop-k">Banco · reserva ${i + 1}</small><b class="pop-name">${esc(p.full_name)}</b><small class="pop-st ${row.confirmed ? 'ok' : ''}">${row.confirmed ? 'Presença confirmada' : 'Ainda não confirmou'}</small></span><button class="icon-btn" data-act="menuclose" aria-label="Fechar">${ic('x')}</button></div>`;
+  const cur = `<div class="wrap"><button class="btn ${row.confirmed ? '' : 'primary '}sm" data-act="admconfirm" data-id="${esc(m.id)}" data-p="${esc(p.id)}" data-v="${row.confirmed ? '0' : '1'}">${row.confirmed ? 'Tirar presença' : 'Confirmar presença'} de ${esc(first(p.full_name))}</button><button class="btn danger sm" data-act="admrelease" data-id="${esc(m.id)}" data-p="${esc(p.id)}">Tirar da partida</button></div>`;
+  const spot = (t, sl) => {
+    const r = g[t][sl], q = r && player(r.player_id);
+    return `<button class="sub-chip ${t}" data-act="sub" data-id="${esc(m.id)}" data-p="${esc(p.id)}" data-t="${t}" data-s="${sl}">${q ? avatar(q) : `<span class="av free">${ic('plus')}</span>`}<span><b>${q ? esc(q.nickname || first(q.full_name)) : 'Vaga livre'}</b><small>${SLOT_AB[sl]}${q ? ' · sai para o banco' : ''}</small></span></button>`;
+  };
+  const teams = ['azul', 'vermelho'].map(t => `<div class="subs"><span class="subs-t t-${t}">Entrar no ${TEAM[t]}</span><div class="subs-row">${[0, 1, 2, 3, 4, 5, 6].map(sl => spot(t, sl)).join('')}</div></div>`).join('');
+  return `<div class="pop-scrim" data-act="menuclose" aria-hidden="true"></div><div class="sheet-inline pop" role="dialog" aria-modal="true" aria-label="Opções do reserva">${head}${cur}<p class="muted small">Toque na vaga em que ${esc(first(p.full_name))} vai entrar. Se tiver alguém nela, essa pessoa vai para o banco.</p>${teams}</div>`;
 }
 function rsvpBox(m) {
-  const me = myPlayer(), rows = slotsOf(S.D, m.id), mine = me && rows.find(s => s.player_id === me.id), free = 14 - rows.length;
-  const spn = s => `${TEAM[s.team]} · ${SLOT_NAME[s.slot]}`;
+  const me = myPlayer(), rows = slotsOf(S.D, m.id), mine = me && rows.find(s => s.player_id === me.id), free = 14 - fieldOf(S.D, m.id).length;
+  const spn = spotName;
   const step = (n, label, state) => `<span class="step ${state}"><i>${state === 'done' ? ic('check') : n}</i>${label}</span>`;
   let btn, hint, s1 = 'now', s2 = 'todo';
   if (!me || !canPlay()) {
@@ -219,21 +259,21 @@ function rsvpBox(m) {
   } else if (mine && mine.confirmed) {
     s1 = s2 = 'done';
     btn = `<button class="btn big done block" data-act="confirm" data-id="${esc(m.id)}" data-v="0" aria-pressed="true">${ic('check')}Presença confirmada</button>`;
-    hint = `<b>${spn(mine)}</b>. Para trocar, toque em outra vaga livre.`;
+    hint = mine.team === 'banco' ? `<b>${spn(mine)}</b>. ${free ? 'Tem vaga livre: toque nela para virar titular.' : 'Você entra quando abrir vaga ou numa substituição.'}` : `<b>${spn(mine)}</b>. Para trocar, toque em outra vaga livre.`;
   } else if (mine) {
     s1 = 'done';
     s2 = 'now';
     btn = `<div class="btnrow"><button class="btn" data-act="release" data-id="${esc(m.id)}" aria-label="Liberar vaga">${ic('x')}</button><button class="btn big primary grow" data-act="confirm" data-id="${esc(m.id)}" data-v="1">Confirmar presença</button></div>`;
     hint = `Vaga guardada: <b>${spn(mine)}</b>.`;
   } else {
-    btn = `<button class="btn big block" disabled>Confirmar presença</button>`;
-    hint = free ? 'Toque numa vaga <b>Livre</b> no campo.' : 'Todas as vagas estão ocupadas.';
+    btn = free ? `<button class="btn big block" disabled>Confirmar presença</button>` : `<button class="btn big primary block" data-act="benchjoin" data-id="${esc(m.id)}">${ic('users')}Confirmar e ir para o banco</button>`;
+    hint = free ? 'Toque numa vaga <b>Livre</b> no campo.' : 'O campo está cheio. Você confirma presença e entra no banco de reservas, na ordem de chegada.';
   }
   return `<section class="actionbar" aria-label="Confirmação de presença"><div class="steps">${step(1, 'Escolha a vaga', s1)}<span class="line"></span>${step(2, 'Confirme', s2)}</div>${btn}<p class="hint">${hint}</p></section>`;
 }
 function matchSummary(m) {
-  const rows = slotsOf(S.D, m.id), conf = rows.filter(s => s.confirmed).length, free = 14 - rows.length;
-  return `<div class="msum"><div><b class="num">${fdate(m.date)}</b><span>${hhmm(m.time)} · Fut 7</span></div><div class="msum-n"><span><b class="num">${conf}</b>confirmados</span><span><b class="num">${free}</b>vagas livres</span></div></div>`;
+  const rows = slotsOf(S.D, m.id), conf = rows.filter(s => s.confirmed).length, free = 14 - fieldOf(S.D, m.id).length, nb = benchOf(S.D, m.id).length;
+  return `<div class="msum"><div><b class="num">${fdate(m.date)}</b><span>${hhmm(m.time)} · Fut 7</span></div><div class="msum-n"><span><b class="num">${conf}</b>confirmados</span><span><b class="num">${free}</b>vagas livres</span>${nb ? `<span><b class="num">${nb}</b>no banco</span>` : ''}</div></div>`;
 }
 
 /* ---------- votação do craque (MVP) ---------- */
@@ -298,8 +338,8 @@ V.inicio = () => {
   if (nx) {
     const rows = slotsOf(S.D, nx.id), c = rows.filter(s => s.confirmed).length, mine = me && rows.find(s => s.player_id === me.id);
     const stt = myStatus(nx);
-    L += `<section class="panel next"><div class="next-top"><h3>Próxima partida</h3><span class="live"><i></i>${countdown(nx)}</span></div><div class="when">${fdate(nx.date)}<small>Às ${hhmm(nx.time)}, Azul × Vermelho no Fut 7</small></div><div class="meter" role="img" aria-label="${c} de 14 vagas confirmadas"><i style="--p:${Math.round(c / 14 * 100)}%"></i><span>${c}/14 confirmados</span></div>${stt ? `<p class="status ${stt.k}">${stt.k === 'ok' ? ic('check') : ''}${esc(stt.t)}</p>` : ''}
-      <div class="counts"><div><b class="num">${c}</b><span><i class="dot" style="background:var(--ok)"></i>Confirmados</span></div><div><b class="num">${rows.length - c}</b><span><i class="dot" style="background:var(--ouro)"></i>A confirmar</span></div><div><b class="num">${14 - rows.length}</b><span><i class="dot" style="background:var(--muted)"></i>Vagas livres</span></div></div>
+    L += `<section class="panel next"><div class="next-top"><h3>Próxima partida</h3><span class="live"><i></i>${countdown(nx)}</span></div><div class="when">${fdate(nx.date)}<small>Às ${hhmm(nx.time)}, Azul × Vermelho no Fut 7</small></div><div class="meter" role="img" aria-label="${c} de 14 vagas confirmadas"><i style="--p:${Math.min(100, Math.round(c / 14 * 100))}%"></i><span>${c}/14 confirmados</span></div>${stt ? `<p class="status ${stt.k}">${stt.k === 'ok' ? ic('check') : ''}${esc(stt.t)}</p>` : ''}
+      <div class="counts"><div><b class="num">${c}</b><span><i class="dot" style="background:var(--ok)"></i>Confirmados</span></div><div><b class="num">${rows.length - c}</b><span><i class="dot" style="background:var(--ouro)"></i>A confirmar</span></div><div><b class="num">${14 - fieldOf(S.D, nx.id).length}</b><span><i class="dot" style="background:var(--muted)"></i>Vagas livres</span></div></div>
       <button class="btn big ${mine && mine.confirmed ? 'done' : 'primary'} block" data-act="gojm" data-id="${esc(nx.id)}">${mine && mine.confirmed ? ic('check') + 'Presença confirmada' : mine ? 'Confirmar presença' : 'Escolher vaga'}</button></section>`;
   } else L += `<section class="panel next"><h3>Próxima partida</h3><div class="when">A definir<small>Nenhuma partida marcada ainda</small></div>${isAdmin() ? `<button class="btn primary block" data-act="newmatch">${ic('plus')}Marcar partida</button>` : '<p class="muted">A Diretoria ainda vai marcar.</p>'}</section>`;
   if (isAdmin() && (S.D.matches.length < 2 || S.D.players.length < 8)) {
@@ -363,12 +403,19 @@ function resultForm(m) {
       <div class="nums"><label>Gols<input data-k="goals" type="number" min="0" inputmode="numeric" value="${e.goals || 0}"></label><label>Assist.<input data-k="assists" type="number" min="0" inputmode="numeric" value="${e.assists || 0}"></label>${i === 0 ? `<label>Pênaltis def.<input data-k="penalties_saved" type="number" min="0" inputmode="numeric" value="${e.penalties_saved || 0}"></label><label>Sofridos<input data-k="conceded" type="number" min="0" inputmode="numeric" value="${e.conceded || 0}"></label>` : ''}</div>
       ${s.confirmed ? `<label class="field"><span>Se confirmou e não foi: justificativa (vazio = falta)</span><input data-k="reason" maxlength="120" value="${esc(s.absence_reason || '')}"></label>` : ''}</div>`;
   }).join('');
+  const bench = benchOf(S.D, m.id).map((s, i) => {
+    const e = oficial[s.player_id] || {}, p = player(s.player_id), pl = m.status === 'encerrada' ? played(s) : s.confirmed;
+    return `<div class="res-row" data-row="${esc(s.player_id)}" data-bench="1"><div class="row"><b class="grow">Reserva ${i + 1} · ${esc(p.full_name)}</b><label class="check"><input type="checkbox" data-k="played" ${pl ? 'checked' : ''}> Jogou</label></div>
+      <div class="nums"><label>Jogou pelo<select data-k="played_for"><option value="">—</option><option value="azul" ${s.played_for === 'azul' ? 'selected' : ''}>Azul</option><option value="vermelho" ${s.played_for === 'vermelho' ? 'selected' : ''}>Vermelho</option></select></label><label>Gols<input data-k="goals" type="number" min="0" inputmode="numeric" value="${e.goals || 0}"></label><label>Assist.<input data-k="assists" type="number" min="0" inputmode="numeric" value="${e.assists || 0}"></label></div>
+      ${s.confirmed ? `<label class="field"><span>Se confirmou e não foi: justificativa (vazio = falta)</span><input data-k="reason" maxlength="120" value="${esc(s.absence_reason || '')}"></label>` : ''}</div>`;
+  }).join('');
   const aux = S.D.stats.filter(e => e.match_id === m.id && e.source === 'auxiliar');
   const people = slotsOf(S.D, m.id).map(s => player(s.player_id));
   return `<section class="panel" id="resform">${panelHead('flag', m.status === 'encerrada' ? 'Editar resultado' : 'Registrar resultado')}
     <div class="two res-score"><label class="field"><span class="t-azul">Gols do Azul</span><input id="r_azul" class="auto-score" type="number" readonly tabindex="-1" value="${m.score_azul ?? 0}"></label><label class="field"><span class="t-vermelho">Gols do Vermelho</span><input id="r_vermelho" class="auto-score" type="number" readonly tabindex="-1" value="${m.score_vermelho ?? 0}"></label></div>
-    <p class="muted small">O placar é a soma automática dos gols dos jogadores marcados como “Jogou” em cada time.</p>
+    <p class="muted small">O placar é a soma automática dos gols dos jogadores marcados como “Jogou” em cada time (reservas contam no time de “Jogou pelo”).</p>
     ${['azul', 'vermelho'].map(t => `<div class="team-block ${t}"><h3>${TEAM[t]}</h3><div>${rows(t) || '<p class="muted" style="padding:8px 0">Ninguém nesta equipe.</p>'}</div></div>`).join('')}
+    ${bench ? `<div class="team-block banco"><h3>Banco de reservas</h3><p class="muted small">Os gols de quem entrou contam para o time escolhido em “Jogou pelo”.</p><div>${bench}</div></div>` : ''}
     ${aux.length ? `<p class="muted small">Lançamentos de auxiliares nesta partida (somados à parte): ${aux.map(e => `${esc(player(e.player_id).full_name)} +${e.goals}G +${e.assists}A`).join(' · ')}</p>` : ''}
     <label class="field"><span>Craque da partida <small class="muted">(a votação da galera define o craque; esta escolha vale no empate ou sem votos)</small></span><select id="r_mvp"><option value="">Não definido</option>${people.map(p => `<option value="${esc(p.id)}" ${m.mvp === p.id ? 'selected' : ''}>${esc(p.full_name)}</option>`).join('')}</select></label>
     <div class="two"><button class="btn" data-act="closeform">Cancelar</button><button class="btn primary" data-act="saveresult" data-id="${esc(m.id)}">Salvar e encerrar</button></div></section>`;
@@ -630,14 +677,16 @@ function sumScore() {
   const f = $('#resform'); if (!f) return;
   for (const t of ['azul', 'vermelho']) {
     let n = 0;
-    f.querySelectorAll(`.team-block.${t} .res-row`).forEach(r => {
-      const pl = r.querySelector('[data-k="played"]'), g = r.querySelector('[data-k="goals"]');
+    f.querySelectorAll(`.team-block.${t} .res-row, .team-block.banco .res-row`).forEach(r => {
+      const pl = r.querySelector('[data-k="played"]'), g = r.querySelector('[data-k="goals"]'), pf = r.querySelector('[data-k="played_for"]');
+      if (pf && pf.value !== t) return;
       if (pl && pl.checked && g) n += Math.max(0, Math.floor(+g.value || 0));
     });
     const out = $('#r_' + t); if (out && +out.value !== n) { out.value = n; out.classList.remove('bump'); void out.offsetWidth; out.classList.add('bump'); }
   }
 }
 document.addEventListener('input', e => { if (e.target.closest && e.target.closest('#resform .res-row')) sumScore(); });
+document.addEventListener('change', e => { if (e.target.matches && e.target.matches('#resform [data-k="played_for"]')) sumScore(); });
 
 /* ---------- ações ---------- */
 const val = s => ($(s) || {}).value;
@@ -665,7 +714,7 @@ const A = {
     } catch { prompt('Copie o link:', u); }
   },
   newmatch() { if (S.route !== 'diretoria') go('diretoria'); S.ui.dtab = 'partidas'; S.ui.form = 'match-x'; render(); },
-  menuclose() { S.ui.menu = null; render(); },
+  menuclose() { S.ui.menu = S.ui.bmenu = null; render(); },
   votepick(b) { S.ui.vote = { m: b.dataset.id, p: b.dataset.p }; render(); },
   async vote(b) {
     const v = S.ui.vote; if (!v || v.m !== b.dataset.id) return toast('Escolha um jogador.');
@@ -678,6 +727,13 @@ const A = {
   cardmenu(b) {
     const k = { m: b.dataset.id, sp: b.dataset.sp };
     S.ui.menu = S.ui.menu && S.ui.menu.m === k.m && S.ui.menu.sp === k.sp ? null : k;
+    S.ui.bmenu = null;
+    render();
+  },
+  benchmenu(b) {
+    const k = { m: b.dataset.id, p: b.dataset.p };
+    S.ui.bmenu = S.ui.bmenu && S.ui.bmenu.m === k.m && S.ui.bmenu.p === k.p ? null : k;
+    S.ui.menu = null;
     render();
   },
   authmode(b) { S.authMode = b.dataset.id; S.authErr = ''; render(); },
@@ -696,7 +752,20 @@ const A = {
   async takespot(b) {
     const sp = S.ui.menu.sp, team = sp.replace(/\d/, ''), slot = +sp.slice(-1);
     S.ui.menu = null;
-    await run(() => S.api.place(b.dataset.id, team, slot, myPlayer().id), 'Você está na vaga. Agora confirme.');
+    await run(() => S.api.place(b.dataset.id, team, slot, myPlayer().id, false), 'Você está na vaga. Agora confirme.');
+  },
+  async sub(b) {
+    const mid = b.dataset.id, pid = b.dataset.p, t = b.dataset.t, sl = +b.dataset.s, out = grid(S.D, mid)[t][sl];
+    S.ui.menu = S.ui.bmenu = null;
+    await run(() => S.api.place(mid, t, sl, pid), `${first(player(pid).full_name)} entrou: ${TEAM[t]} · ${SLOT_NAME[sl]}.${out && out.player_id !== pid ? ` ${first(player(out.player_id).full_name)} foi para o banco.` : ''}`);
+  },
+  async tobench(b) {
+    S.ui.menu = S.ui.bmenu = null;
+    await run(() => S.api.place(b.dataset.id, 'banco', 0, b.dataset.p), `${first(player(b.dataset.p).full_name)} foi para o banco.`);
+  },
+  async benchjoin(b) {
+    if (!myPlayer()) return toast('Seu cadastro de jogador não foi encontrado.');
+    await run(() => S.api.joinBench(b.dataset.id), 'Presença confirmada. Você está no banco de reservas.');
   },
   async admconfirm(b) {
     await run(() => S.api.confirm(b.dataset.id, b.dataset.p, b.dataset.v === '1'), b.dataset.v === '1' ? 'Presença confirmada.' : 'Presença desmarcada.');
@@ -706,10 +775,7 @@ const A = {
     if (!pid) return toast('Escolha o jogador.');
     const sp = S.ui.menu.sp, team = sp.replace(/\d/, ''), slot = +sp.slice(-1), c = b.dataset.c === '1', nm = first(player(pid).full_name);
     S.ui.menu = null;
-    await run(async () => {
-      await S.api.place(b.dataset.id, team, slot, pid);
-      if (c) await S.api.confirm(b.dataset.id, pid, true);
-    }, `${nm} em ${TEAM[team]} · ${SLOT_NAME[slot]}${c ? ', com presença confirmada.' : '. Falta confirmar.'}`);
+    await run(() => S.api.place(b.dataset.id, team, slot, pid, c), `${nm} em ${TEAM[team]} · ${SLOT_NAME[slot]}${c ? ', com presença confirmada.' : '. Falta confirmar.'}`);
   },
   async admrelease(b) {
     S.ui.menu = null;
@@ -720,7 +786,7 @@ const A = {
     const mid = b.dataset.id, attendance = [], stats = [];
     document.querySelectorAll('[data-row]').forEach(r => {
       const q = k => r.querySelector(`[data-k="${k}"]`), pid = r.dataset.row, pl = q('played').checked;
-      attendance.push({ player_id: pid, attended: pl, reason: !pl && q('reason') ? q('reason').value.trim() : null });
+      attendance.push({ player_id: pid, attended: pl, reason: !pl && q('reason') ? q('reason').value.trim() : null, ...(q('played_for') ? { played_for: q('played_for').value || null } : {}) });
       if (pl) stats.push({ player_id: pid, goals: Math.max(0, +q('goals').value || 0), assists: Math.max(0, +q('assists').value || 0), penalties_saved: q('penalties_saved') ? Math.max(0, +q('penalties_saved').value || 0) : 0, conceded: q('conceded') ? Math.max(0, +q('conceded').value || 0) : 0 });
     });
     const azul = int('#r_azul'), vermelho = int('#r_vermelho'), mvp = val('#r_mvp');
@@ -879,9 +945,9 @@ document.addEventListener('submit', async e => {
   } catch (err) { S.authErr = err.message || 'Não foi possível entrar.'; render(); }
 });
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape' && (S.ui.sheet || S.ui.drawer || S.ui.menu)) {
+  if (e.key === 'Escape' && (S.ui.sheet || S.ui.drawer || S.ui.menu || S.ui.bmenu)) {
     S.ui.sheet = S.ui.drawer = false;
-    S.ui.menu = null;
+    S.ui.menu = S.ui.bmenu = null;
     render();
   }
 });

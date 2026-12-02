@@ -3,7 +3,7 @@ export const POS = ['Goleiro', 'Zagueiro', 'Lateral', 'Meio-campo', 'Atacante'];
 export const POSAB = { Goleiro: 'GOL', Zagueiro: 'ZAG', Lateral: 'LAT', 'Meio-campo': 'MEI', Atacante: 'ATA' };
 export const SLOT_AB = ['GOL', 'ZAG', 'ZAG', 'MEI', 'MEI', 'MEI', 'ATA'];
 export const SLOT_NAME = ['Goleiro', 'Zagueiro', 'Zagueiro', 'Meio-campo', 'Meio-campo', 'Meio-campo', 'Atacante'];
-export const TEAM = { azul: 'Azul', vermelho: 'Vermelho' };
+export const TEAM = { azul: 'Azul', vermelho: 'Vermelho', banco: 'Banco' };
 export const ROLE = { diretor: 'Diretor', co_diretor: 'Co-Diretor', auxiliar: 'Auxiliar', jogador: 'Jogador', suspenso: 'Suspenso' };
 // Pontuação individual (igual para linha e goleiro; só goleiro defende pênalti). Sem cartões, faltas ou punições.
 export const DEF_RULES = { gol: 0.5, ass: 1, craque: 1.5, pen: 2 };
@@ -31,9 +31,13 @@ export function rulesFor(D, year) {
 export const slotsOf = (D, mid) => D.slots.filter(s => s.match_id === mid);
 export function grid(D, mid) {
   const g = { azul: Array(7).fill(null), vermelho: Array(7).fill(null) };
-  for (const s of slotsOf(D, mid)) g[s.team][s.slot] = s;
+  for (const s of slotsOf(D, mid)) if (g[s.team]) g[s.team][s.slot] = s;
   return g;
 }
+// banco de reservas na ordem de chegada (quem confirmou primeiro vem antes)
+export const benchOf = (D, mid) => slotsOf(D, mid).filter(s => s.team === 'banco')
+  .sort((a, b) => String(a.confirmed_at || '9').localeCompare(String(b.confirmed_at || '9')) || String(a.chosen_at || '').localeCompare(String(b.chosen_at || '')) || a.slot - b.slot);
+export const fieldOf = (D, mid) => slotsOf(D, mid).filter(s => s.team !== 'banco');
 export const played = s => s.attended === true || (s.attended == null && s.confirmed);
 
 export function matchStats(D, mid) {
@@ -63,16 +67,16 @@ export function compute(D, filter = () => true) {
     for (const s of slotsOf(D, m.id)) {
       if (played(s)) {
         const t = get(s.player_id), x = st[s.player_id] || { g: 0, a: 0, d: 0, pen: 0, gs: 0 };
-        const mine = sc[s.team], other = sc[s.team === 'azul' ? 'vermelho' : 'azul'];
-        const res = mine > other ? 'v' : mine < other ? 'd' : 'e';
+        const side = s.team === 'banco' ? s.played_for : s.team; // reserva: time em que jogou (se informado)
+        const mine = sc[side], other = sc[side === 'azul' ? 'vermelho' : 'azul'];
         t.j++;
-        t[res]++;
+        if (side) t[mine > other ? 'v' : mine < other ? 'd' : 'e']++;
         t.g += x.g;
         t.a += x.a;
         t.def += x.d;
         t.pen += x.pen;
         let p = x.g * R.gol + x.a * R.ass + x.pen * R.pen;
-        if (s.slot === 0) { t.gk++; t.gs += other; if (!other) t.sg++; }
+        if (s.slot === 0 && s.team !== 'banco') { t.gk++; t.gs += other; if (!other) t.sg++; }
         if (m.mvp === s.player_id) { t.cr++; p += R.craque; }
         ev.push({ id: s.player_id, date: m.date, p });
       } else if (s.confirmed && s.attended === false) {

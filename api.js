@@ -52,16 +52,13 @@ export async function liveApi() {
     async release(mid, pid) { ok(await sb.from('match_slots').delete().eq('match_id', mid).eq('player_id', pid)); },
     async updatePlayer(id, f) { ok(await sb.from('players').update(f).eq('id', id)); },
     // diretoria
-    async place(mid, team, slot, pid) {
-      ok(await sb.from('match_slots').delete().eq('match_id', mid).eq('team', team).eq('slot', slot));
-      ok(await sb.from('match_slots').delete().eq('match_id', mid).eq('player_id', pid));
-      ok(await sb.from('match_slots').insert({ match_id: mid, team, slot, player_id: pid }));
-    },
+    async place(mid, team, slot, pid, conf) { ok(await sb.rpc('move_player', { mid, pid, t: team, s: slot, conf: conf ?? null })); },
+    async joinBench(mid) { ok(await sb.rpc('join_bench', { mid })); },
     async createMatch(date, time) { ok(await sb.from('matches').insert({ date, time })); },
     async deleteMatch(id) { ok(await sb.from('matches').delete().eq('id', id)); },
     async saveResult(mid, r) {
       ok(await sb.from('matches').update({ status: 'encerrada', score_azul: r.azul, score_vermelho: r.vermelho, mvp: r.mvp || null }).eq('id', mid));
-      for (const a of r.attendance) ok(await sb.from('match_slots').update({ attended: a.attended, absence_reason: a.reason || null }).eq('match_id', mid).eq('player_id', a.player_id));
+      for (const a of r.attendance) ok(await sb.from('match_slots').update({ attended: a.attended, absence_reason: a.reason || null, ...(a.played_for !== undefined ? { played_for: a.played_for || null } : {}) }).eq('match_id', mid).eq('player_id', a.player_id));
       ok(await sb.from('stat_entries').delete().eq('match_id', mid).eq('source', 'oficial'));
       const rows = r.stats.filter(s => s.goals || s.assists || s.saves || s.penalties_saved || s.conceded).map(s => ({ match_id: mid, source: 'oficial', ...s }));
       if (rows.length) ok(await sb.from('stat_entries').insert(rows));
@@ -180,7 +177,9 @@ function demoData() {
   stats.push({ id: 's-aux', match_id: 'm7', player_id: 'p12', source: 'auxiliar', goals: 1, assists: 0, saves: 0, conceded: 0, created_by: 'u11', created_at: '2027-02-25T10:00:00Z' });
   matches.push({ id: 'm8', date: '2027-03-03', time: '20:00', status: 'agendada' });
   [['azul', 0, 'p0', true], ['azul', 1, 'p3', true], ['azul', 3, 'p9', false], ['azul', 6, 'p12', true], ['vermelho', 0, 'p1', true], ['vermelho', 2, 'p4', true], ['vermelho', 4, 'p10', false], ['vermelho', 6, 'p13', true]]
-    .forEach(([team, slot, player_id, confirmed]) => slots.push({ match_id: 'm8', team, slot, player_id, confirmed, attended: null, chosen_at: '2027-03-01T12:00:00Z' }));
+    .forEach(([team, slot, player_id, confirmed], i) => slots.push({ match_id: 'm8', team, slot, player_id, confirmed, confirmed_at: confirmed ? `2027-03-01T12:${String(10 + i).padStart(2, '0')}:00Z` : null, attended: null, chosen_at: '2027-03-01T12:00:00Z' }));
+  // banco de reservas (exemplo)
+  [['p5', '2027-03-01T13:05:00Z'], ['p6', '2027-03-01T13:20:00Z']].forEach(([player_id, at], slot) => slots.push({ match_id: 'm8', team: 'banco', slot, player_id, confirmed: true, confirmed_at: at, attended: null, chosen_at: at }));
   const puns = [{ id: 'x1', player_id: 'p12', date: '2027-02-10', points: 2, reason: 'Chegou atrasado (exemplo)' }];
   const log = [{ id: 1, at: new Date().toISOString(), actor: 'demo-me', entity: 'matches', op: 'UPDATE', detail: { date: '2027-02-24' } }];
   return { players, roles, matches, slots, stats, puns, rules: [], hall: [], log, votes };
@@ -204,13 +203,33 @@ export function demoApi() {
     },
     async confirm(mid, pid, v) {
       const s = D.slots.find(s => s.match_id === mid && s.player_id === pid);
-      if (s) s.confirmed = v;
+      if (s) Object.assign(s, { confirmed: v, confirmed_at: v ? (s.confirmed && s.confirmed_at) || new Date().toISOString() : null });
     },
-    async release(mid, pid) { D.slots = D.slots.filter(s => !(s.match_id === mid && s.player_id === pid)); },
+    async release(mid, pid) {
+      const gone = D.slots.find(s => s.match_id === mid && s.player_id === pid);
+      D.slots = D.slots.filter(s => !(s.match_id === mid && s.player_id === pid));
+      if (gone && gone.team !== 'banco') {
+        const b = D.slots.filter(s => s.match_id === mid && s.team === 'banco' && s.confirmed).sort((x, y) => String(x.confirmed_at).localeCompare(String(y.confirmed_at)))[0];
+        if (b) Object.assign(b, { team: gone.team, slot: gone.slot });
+      }
+    },
     async updatePlayer(pid, f) { Object.assign(D.players.find(p => p.id === pid), f); },
-    async place(mid, team, slot, pid) {
-      D.slots = D.slots.filter(s => !(s.match_id === mid && ((s.team === team && s.slot === slot) || s.player_id === pid)));
-      D.slots.push({ match_id: mid, team, slot, player_id: pid, confirmed: false, attended: null });
+    async place(mid, team, slot, pid, conf) {
+      const nb = () => Math.max(-1, ...D.slots.filter(s => s.match_id === mid && s.team === 'banco' && s.slot < 900).map(s => s.slot)) + 1;
+      if (team === 'banco') slot = nb();
+      const a = D.slots.find(s => s.match_id === mid && s.player_id === pid), o = D.slots.find(s => s.match_id === mid && s.team === team && s.slot === slot);
+      const stamp = (s, c) => { if (c != null && c !== s.confirmed) { s.confirmed = c; s.confirmed_at = c ? new Date().toISOString() : null; } };
+      if (o && o === a) return stamp(a, conf);
+      const from = a && { team: a.team, slot: a.slot };
+      if (a) { Object.assign(a, { team, slot }); stamp(a, conf); }
+      else D.slots.push({ match_id: mid, team, slot, player_id: pid, confirmed: !!conf, confirmed_at: conf ? new Date().toISOString() : null, attended: null });
+      if (o) Object.assign(o, from || { team: 'banco', slot: nb() });
+    },
+    async joinBench(mid) {
+      const me = D.players.find(p => p.user_id === uid), nb = Math.max(-1, ...D.slots.filter(s => s.match_id === mid && s.team === 'banco').map(s => s.slot)) + 1;
+      const s = D.slots.find(x => x.match_id === mid && x.player_id === me.id), now = new Date().toISOString();
+      if (s) { if (s.team !== 'banco') Object.assign(s, { team: 'banco', slot: nb }); if (!s.confirmed) Object.assign(s, { confirmed: true, confirmed_at: now }); }
+      else D.slots.push({ match_id: mid, team: 'banco', slot: nb, player_id: me.id, confirmed: true, confirmed_at: now, attended: null });
     },
     async createMatch(date, time) {
       if (D.matches.some(m => m.date === date)) err('data');
@@ -225,7 +244,7 @@ export function demoApi() {
       const m = D.matches.find(x => x.id === mid);
       if (m.status !== 'encerrada' && !m.vote_closed && !m.vote_until) m.vote_until = new Date(Date.now() + 24 * 36e5).toISOString();
       Object.assign(m, { status: 'encerrada', score_azul: r.azul, score_vermelho: r.vermelho, mvp: r.mvp || null });
-      for (const a of r.attendance) Object.assign(D.slots.find(s => s.match_id === mid && s.player_id === a.player_id), { attended: a.attended, absence_reason: a.reason || null });
+      for (const a of r.attendance) Object.assign(D.slots.find(s => s.match_id === mid && s.player_id === a.player_id), { attended: a.attended, absence_reason: a.reason || null, ...(a.played_for !== undefined ? { played_for: a.played_for || null } : {}) });
       D.stats = D.stats.filter(s => !(s.match_id === mid && s.source === 'oficial'));
       r.stats.filter(s => s.goals || s.assists || s.saves || s.penalties_saved || s.conceded).forEach(s => D.stats.push({ id: id('s'), match_id: mid, source: 'oficial', ...s }));
     },

@@ -1391,3 +1391,37 @@ main.enter .cols>div:last-child>* { animation-delay: .1s; }
 @media (prefers-reduced-motion:reduce) { .auto-score.bump { animation: none; } }
 .res-score { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 64px); z-index: 6; background: var(--surface); padding: 8px 0; margin: -8px 0 0; box-shadow: 0 10px 14px -12px rgba(0,0,0,.6); }
 @media (min-width:980px) { .res-score { top: 12px; } }
+
+/* banco de reservas */
+.bench { width: 100%; max-width: 440px; margin: 14px auto 0; container-type: inline-size; display: grid; gap: 8px; }
+.bench-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.bench-head b { display: inline-flex; align-items: center; gap: 6px; font: 700 1.05rem var(--display); text-transform: uppercase; letter-spacing: .02em; }
+.bench-head b .i { width: 18px; height: 18px; color: var(--amarelo-ink); }
+.bench-head small { color: var(--muted); font-weight: 600; }
+.bench-row {
+  display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 3cqw 2cqw; padding: 3cqw; border-radius: 16px;
+  background: repeating-linear-gradient(90deg, #2b2b2b 0 8px, #262626 8px 16px); box-shadow: inset 0 0 0 1px rgba(255,255,255,.06), inset 0 -6px 0 rgba(0,0,0,.35);
+}
+.bench-spot { display: grid; justify-items: center; gap: 4px; min-width: 0; }
+.bench-spot .card { width: 100%; }
+.bench-n { font-size: max(11px, 2.4cqw); font-weight: 700; color: #cfcfc8; }
+.card.banco .face { background: linear-gradient(165deg, #5a5a5a, #2c2c2c 55%, #121212); }
+.card.banco .rt b { font-size: 4.6cqw; } .card.banco .rt span { font-size: max(11px, 2.2cqw); }
+.card.banco .nm { font-size: max(11px, 2.8cqw); }
+.subs { display: grid; gap: 6px; }
+.subs-t { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; font-size: .85rem; color: var(--muted); }
+.subs-t .i { width: 16px; height: 16px; }
+.subs-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 6px; }
+.sub-chip {
+  display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 12px; border: 1px solid var(--line);
+  background: var(--surface-2); color: inherit; cursor: pointer; text-align: left; min-width: 0; font: inherit;
+  transition: border-color .2s, transform .15s var(--ease);
+}
+.sub-chip span:last-child { display: grid; min-width: 0; } .sub-chip b, .sub-chip small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sub-chip small { color: var(--muted); font-size: .75rem; }
+.sub-chip.azul { box-shadow: inset 3px 0 0 var(--azul); } .sub-chip.vermelho { box-shadow: inset 3px 0 0 var(--vermelho); }
+.sub-chip .av.free { display: grid; place-items: center; background: transparent; border: 2px dashed var(--line); color: var(--muted); }
+.sub-chip:active { transform: scale(.97); }
+@media (hover:hover) { .sub-chip:hover { border-color: var(--amarelo); } }
+.res-row select { width: 100%; }
+.team-block.banco h3 { background: #2c2c2c; color: #fff; }
