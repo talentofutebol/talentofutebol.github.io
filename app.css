@@ -1419,7 +1419,8 @@ main.enter .cols>div:last-child>* { animation-delay: .1s; }
 }
 .sub-chip span:last-child { display: grid; min-width: 0; } .sub-chip b, .sub-chip small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sub-chip small { color: var(--muted); font-size: .75rem; }
-.sub-chip.azul { box-shadow: inset 3px 0 0 var(--azul); } .sub-chip.vermelho { box-shadow: inset 3px 0 0 var(--vermelho); }
+.sub-chip.azul { border-color: color-mix(in srgb, var(--azul) 55%, var(--line)); background: color-mix(in srgb, var(--azul) 10%, var(--surface-2)); }
+.sub-chip.vermelho { border-color: color-mix(in srgb, var(--vermelho) 55%, var(--line)); background: color-mix(in srgb, var(--vermelho) 10%, var(--surface-2)); }
 .sub-chip .av.free { display: grid; place-items: center; background: transparent; border: 2px dashed var(--line); color: var(--muted); }
 .sub-chip:active { transform: scale(.97); }
 @media (hover:hover) { .sub-chip:hover { border-color: var(--amarelo); } }

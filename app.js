@@ -1,12 +1,12 @@
 // Talento Futebol — app (telas, ações e renderização).
 // Mapa do arquivo: ícones → tema → estado e auxiliares → rotas → moldura (topo, menu, barra) →
 // ranking → campo e cartinhas → telas (V.*) → formulários → Diretoria → perfil → entrar → render → ações (A.*) → eventos → início.
-import { liveApi, demoApi } from './api.js?v=29';
-import { MASCOT } from './mascot.js?v=29';
+import { liveApi, demoApi } from './api.js?v=30';
+import { MASCOT } from './mascot.js?v=30';
 import {
   POS, POSAB, SLOT_AB, SLOT_NAME, TEAM, ROLE, DEF_RULES, RULE_NAMES, GK_WEIGHTS, GK_MIN, RANKS, HALL, esc, today, fdate, fmonth, hhmm, first, okPhoto,
   rulesFor, slotsOf, grid, benchOf, fieldOf, played, matchStats, compute, order, winners, photoFromFile
-} from './logic.js?v=29';
+} from './logic.js?v=30';
 
 /* ---------- ícones (traço único, estilo Lucide) ---------- */
 const P = {
