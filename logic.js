@@ -15,7 +15,6 @@ export const fmonth = m => new Date(m + '-15T12:00').toLocaleDateString('pt-BR',
 export const hhmm = t => String(t || '20:00').slice(0, 5);
 export const first = n => String(n || '').trim().split(/\s+/)[0];
 export const okPhoto = p => typeof p === 'string' && /^data:image\/jpeg;base64,[\w+/=]+$/.test(p);
-export const nextWednesday = () => { const d = new Date(today() + 'T12:00'); while (d.getDay() !== 3) d.setDate(d.getDate() + 1); return d.toISOString().slice(0, 10); };
 
 export function rulesFor(D, year) { const r = D.rules.find(x => String(x.year) === String(year)); return { ...DEF_RULES, ...(r ? r.rules : {}) }; }
 export const slotsOf = (D, mid) => D.slots.filter(s => s.match_id === mid);
