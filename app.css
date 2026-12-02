@@ -742,3 +742,5 @@ main.enter .cols>div:last-child>*{animation-delay:.1s}
 @media (max-width:979px){.hero-mascot{width:96px}}
 @media (min-width:980px){.hero-card h1{font-size:3rem}}
 #toast,:root[data-theme="dark"] #toast{background:var(--amarelo);color:#111;border-color:transparent}
+.hero-card h1{overflow-wrap:break-word}
+@media (min-width:980px){.hero-card h1{font-size:clamp(2rem,3.1vw,3rem)}}
