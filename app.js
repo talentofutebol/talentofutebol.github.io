@@ -1,12 +1,12 @@
 // Talento Futebol — app (telas, ações e renderização).
 // Mapa do arquivo: ícones → tema → estado e auxiliares → rotas → moldura (topo, menu, barra) →
 // ranking → campo e cartinhas → telas (V.*) → formulários → Diretoria → perfil → entrar → render → ações (A.*) → eventos → início.
-import { liveApi, demoApi } from './api.js?v=37';
-import { MASCOT } from './mascot.js?v=37';
+import { liveApi, demoApi } from './api.js?v=39';
+import { MASCOT } from './mascot.js?v=39';
 import {
   POS, POSAB, TEAM, ROLE, DEF_RULES, RULE_NAMES, GK_WEIGHTS, GK_MIN, RANKS, HALL, esc, today, fdate, fmonth, hhmm, first, okPhoto,
   rulesFor, slotsOf, grid, benchOf, fieldOf, MODES, modeOf, strength, drawTeams, played, matchStats, compute, order, winners, photoFromFile
-} from './logic.js?v=37';
+} from './logic.js?v=39';
 
 /* ---------- ícones (traço único, estilo Lucide) ---------- */
 const P = {
@@ -374,12 +374,11 @@ const fmtN = n => n == null ? '—' : String(Math.round(n * 100) / 100).replace(
 const V = {};
 V.inicio = () => {
   const ms = sorted(), nx = upcoming()[0], last = ms.filter(m => m.status === 'encerrada').pop(), me = myPlayer();
-  let L = `<header class="hello hero-card"><div class="hero-tx"><h1>${me ? `Fala, ${esc(me.nickname || first(me.full_name))}!` : 'Bem-vindo!'}</h1><p>Acabou o “eu joguei bem”. Agora tem número para provar!</p></div><div class="hero-mascot">${MASCOT}</div></header>`;
+  let L = `<header class="hello hero-card"><div class="hero-tx"><h1>${me ? `Fala, ${esc(me.nickname || first(me.full_name))}!` : 'Bem-vindo!'}</h1></div><div class="hero-mascot">${MASCOT}</div></header>`;
   if (nx) {
     const rows = slotsOf(S.D, nx.id), c = rows.filter(s => s.confirmed).length, mine = me && rows.find(s => s.player_id === me.id);
     const stt = myStatus(nx);
     L += `<section class="panel next"><div class="next-top"><h3>Próxima partida</h3><span class="live"><i></i>${countdown(nx)}</span></div><div class="when">${fdate(nx.date)}<small>Às ${hhmm(nx.time)}, Azul × Vermelho no ${md(nx.id).label}</small></div><div class="meter" role="img" aria-label="${c} de 14 vagas confirmadas"><i style="--p:${Math.min(100, Math.round(c / (2 * md(nx.id).n) * 100))}%"></i><span>${c}/14 confirmados</span></div>${stt ? `<p class="status ${stt.k}">${stt.k === 'ok' ? ic('check') : ''}${esc(stt.t)}</p>` : ''}
-      <div class="counts"><div><b class="num">${c}</b><span><i class="dot" style="background:var(--ok)"></i>Confirmados</span></div><div><b class="num">${rows.length - c}</b><span><i class="dot" style="background:var(--ouro)"></i>A confirmar</span></div><div><b class="num">${2 * md(nx.id).n - fieldOf(S.D, nx.id).length}</b><span><i class="dot" style="background:var(--muted)"></i>Vagas livres</span></div></div>
       <button class="btn big ${mine && mine.confirmed ? 'done' : 'primary'} block" data-act="gojm" data-id="${esc(nx.id)}">${mine && mine.confirmed ? ic('check') + 'Presença confirmada' : mine ? 'Confirmar presença' : 'Escolher vaga'}</button></section>`;
   } else L += `<section class="panel next"><h3>Próxima partida</h3><div class="when">A definir<small>Nenhuma partida marcada ainda</small></div>${isAdmin() ? `<button class="btn primary block" data-act="newmatch">${ic('plus')}Marcar partida</button>` : '<p class="muted">A Diretoria ainda vai marcar.</p>'}</section>`;
   if (isAdmin() && (S.D.matches.length < 2 || S.D.players.length < 8)) {
@@ -393,14 +392,16 @@ V.inicio = () => {
   let R = '';
   if (last) {
     const st = matchStats(S.D, last.id), top = k => Object.entries(st).filter(([, s]) => s[k] > 0).sort((a, b) => b[1][k] - a[1][k])[0], g = top('g'), a = top('a');
-    const hl = [voteOpen(last) ? [ic('crown'), 'Craque: <b>em votação</b>'] : last.mvp && [ic('crown'), `Craque: <b>${esc(player(last.mvp).full_name)}</b>`], g && [ic('ball'), `Mais gols: <b>${esc(player(g[0]).full_name)}</b> (${g[1].g})`], a && [ic('assist'), `Mais assistências: <b>${esc(player(a[0]).full_name)}</b> (${a[1].a})`]].filter(Boolean);
+    const hl = [voteOpen(last) ? [ic('crown'), 'Craque: <b>em votação</b>'] : last.mvp && [ic('crown'), `Craque: <b>${esc(player(last.mvp).full_name)}</b>`]].filter(Boolean);
     R += `<section class="panel">${panelHead('flag', 'Último resultado', `<button class="link" data-go="partida-${esc(last.id)}">Detalhes</button>`)}<p class="muted small">${fdate(last.date)}</p>
       <div class="score"><span class="team azul">Azul</span><b class="num">${last.score_azul} × ${last.score_vermelho}</b><span class="team vermelho">Vermelho</span></div>
       ${hl.length ? `<div class="list">${hl.map(([i, t]) => `<div class="item">${i}<span>${t}</span></div>`).join('')}</div>` : ''}</section>`;
-    R += votePanel(last);
+    if (voteOpen(last)) {
+      const mine = votesOf(last.id).find(v => v.voter_user === S.uid);
+      R += `<a class="panel vote-cta" href="#partida-${esc(last.id)}" data-go="partida-${esc(last.id)}">${ic('crown')}<span class="grow"><b>${mine ? `Você votou em ${esc(first(player(mine.player_id).full_name))}` : 'Vote no craque da partida'}</b><small>${mine ? 'Resultado' : 'Fecha'} em ${timeLeft(last.vote_until)}</small></span>${mine ? ic('check') : '<span class="btn sm primary">Votar</span>'}</a>`;
+    }
   }
-  R += `<section class="panel">${panelHead('bars', 'Ranking geral', '<button class="link" data-go="ranking">Ver tudo</button>')}${rankList('pts', 5)}</section>
-    <div class="tiles"><a class="tile" href="#estatisticas" data-go="estatisticas">${ic('chart')}<span><b>Estatísticas</b><br><span>Gráficos e artilharia</span></span></a><a class="tile" href="#hall" data-go="hall">${ic('trophy')}<span><b>Hall da Family</b><br><span>Os donos do mês</span></span></a></div>`;
+  R += `<section class="panel">${panelHead('bars', 'Ranking geral', '<button class="link" data-go="ranking">Ver tudo</button>')}${rankList('pts', 3)}</section>`;
   return `<div class="cols"><div>${L}</div><div>${R}</div></div>`;
 };
 V.jogos = () => {
