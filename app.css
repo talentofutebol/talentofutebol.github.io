@@ -1490,9 +1490,9 @@ main.enter .cols>div:last-child>* { animation-delay: .1s; }
 .draw-btn .i { transition: transform .5s var(--ease); }
 @media (hover:hover) { .draw-btn:hover .i { transform: rotate(180deg); } }
 
-/* celular: a página abre um pouco "afastada" (zoom de 90%, ver index.html). Campos com 18px
+/* celular: a página abre um pouco "afastada" (zoom de 80%, ver index.html). Campos com 18px
    para continuar acima de 16px na tela e o iPhone não dar zoom sozinho ao tocar neles. */
 @media (max-width: 600px) {
-  input, select, textarea { font-size: 18px; }
+  input, select, textarea { font-size: 20px; }
   .msum>div:first-child b, .msum-n b { white-space: nowrap; }
 }
