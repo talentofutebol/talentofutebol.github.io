@@ -1,4 +1,4 @@
-# Futebol do Gordo
+# Talento Futebol
 
 Escalação Fut 7 (Azul × Vermelho), presença, ranking, estatísticas e Hall da Family da pelada de quarta, 20h.
 
