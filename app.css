@@ -1344,8 +1344,8 @@ main.enter .cols>div:last-child>* { animation-delay: .1s; }
   transition: transform .15s var(--ease), border-color .2s, background .2s;
 }
 .vote-opt span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.vote-opt.azul { box-shadow: inset 0 3px 0 var(--azul); }
-.vote-opt.vermelho { box-shadow: inset 0 3px 0 var(--vermelho); }
+.vote-opt.azul { border-color: color-mix(in srgb, var(--azul) 55%, var(--line)); background: color-mix(in srgb, var(--azul) 10%, var(--surface-2)); }
+.vote-opt.vermelho { border-color: color-mix(in srgb, var(--vermelho) 55%, var(--line)); background: color-mix(in srgb, var(--vermelho) 10%, var(--surface-2)); }
 .vote-opt:active { transform: scale(.96); }
 .vote-opt[aria-checked="true"] { border-color: var(--amarelo); background: color-mix(in srgb, var(--amarelo) 16%, var(--surface)); }
 .vote-opt[aria-checked="true"] .av { outline: 3px solid var(--amarelo); outline-offset: 2px; }
