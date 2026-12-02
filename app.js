@@ -1,6 +1,6 @@
-import { liveApi, demoApi } from './api.js?v=14';
+import { liveApi, demoApi } from './api.js?v=15';
 import { POS, POSAB, SLOT_AB, SLOT_NAME, TEAM, ROLE, DEF_RULES, RULE_NAMES, RANKS, HALL, esc, today, fdate, fmonth, hhmm, first, okPhoto,
-  rulesFor, slotsOf, grid, played, matchStats, compute, order, winners, photoFromFile } from './logic.js?v=14';
+  rulesFor, slotsOf, grid, played, matchStats, compute, order, winners, photoFromFile } from './logic.js?v=15';
 
 /* ---------- ícones (traço único, estilo Lucide) ---------- */
 const P = {
@@ -170,11 +170,11 @@ function countdown(m) {
 }
 V.inicio = () => {
   const ms = sorted(), nx = upcoming()[0], last = ms.filter(m => m.status === 'encerrada').pop(), me = myPlayer();
-  let L = `<header class="hello"><h1>Talento <i>Futebol</i></h1><p>Acabou o “eu joguei bem”. Agora tem número para provar!</p></header>`;
+  let L = `<header class="hello"><h1>${me ? `Fala, ${esc(me.nickname || first(me.full_name))}!` : 'Bem-vindo!'}</h1><p>Acabou o “eu joguei bem”. Agora tem número para provar!</p></header>`;
   if (nx) {
     const rows = slotsOf(S.D, nx.id), c = rows.filter(s => s.confirmed).length, mine = me && rows.find(s => s.player_id === me.id);
     const stt = myStatus(nx);
-    L += `<section class="panel next"><div class="next-top"><h3>Próxima partida</h3><span class="live"><i></i>${countdown(nx)}</span></div><div class="when">${fdate(nx.date)}<small>${hhmm(nx.time)} · Fut 7 · Azul × Vermelho</small></div><div class="meter" role="img" aria-label="${c} de 14 vagas confirmadas"><i style="--p:${Math.round(c / 14 * 100)}%"></i><span>${c}/14 confirmados</span></div>${stt ? `<p class="status ${stt.k}">${stt.k === 'ok' ? ic('check') : ''}${esc(stt.t)}</p>` : ''}
+    L += `<section class="panel next"><div class="next-top"><h3>Próxima partida</h3><span class="live"><i></i>${countdown(nx)}</span></div><div class="when">${fdate(nx.date)}<small>Às ${hhmm(nx.time)}, Azul × Vermelho no Fut 7</small></div><div class="meter" role="img" aria-label="${c} de 14 vagas confirmadas"><i style="--p:${Math.round(c / 14 * 100)}%"></i><span>${c}/14 confirmados</span></div>${stt ? `<p class="status ${stt.k}">${stt.k === 'ok' ? ic('check') : ''}${esc(stt.t)}</p>` : ''}
       <div class="counts"><div><b class="num">${c}</b><span><i class="dot" style="background:var(--ok)"></i>Confirmados</span></div><div><b class="num">${rows.length - c}</b><span><i class="dot" style="background:var(--ouro)"></i>A confirmar</span></div><div><b class="num">${14 - rows.length}</b><span><i class="dot" style="background:var(--muted)"></i>Vagas livres</span></div></div>
       <button class="btn big ${mine && mine.confirmed ? 'done' : 'primary'} block" data-act="gojm" data-id="${esc(nx.id)}">${mine && mine.confirmed ? ic('check') + 'Presença confirmada' : mine ? 'Confirmar presença' : 'Escolher vaga'}</button></section>`;
   } else L += `<section class="panel next"><h3>Próxima partida</h3><div class="when">A definir<small>Nenhuma partida marcada ainda</small></div>${isAdmin() ? `<button class="btn primary block" data-act="newmatch">${ic('plus')}Marcar partida</button>` : '<p class="muted">A Diretoria ainda vai marcar.</p>'}</section>`;

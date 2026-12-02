@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "cream-palette",
+        "value": "*",
+        "files": [
+          "index.html"
+        ],
+        "createdAt": "2026-12-02T05:27:49.675Z",
+        "reason": "user confirmed: asked to keep the original yellow/white palette (incl. #f7f5ef background) on 2026-12-02"
+      }
+    ]
+  }
+}
