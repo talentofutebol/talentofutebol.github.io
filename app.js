@@ -1,6 +1,6 @@
-import { liveApi, demoApi } from './api.js?v=5';
+import { liveApi, demoApi } from './api.js?v=6';
 import { POS, POSAB, SLOT_AB, SLOT_NAME, TEAM, ROLE, DEF_RULES, RULE_NAMES, RANKS, HALL, esc, today, fdate, fmonth, hhmm, first, okPhoto, nextWednesday,
-  rulesFor, slotsOf, grid, played, matchStats, compute, order, winners, photoFromFile } from './logic.js?v=5';
+  rulesFor, slotsOf, grid, played, matchStats, compute, order, winners, photoFromFile } from './logic.js?v=6';
 
 /* ---------- ícones (traço único, estilo Lucide) ---------- */
 const P = {
@@ -14,6 +14,7 @@ const P = {
   boot: '<path d="M4 15V6h6v4l9 3c1.2.4 2 1.5 2 2.8V18H4z"/><path d="M4 15h17"/>', glove: '<path d="M7 21v-6L4 11V8a1.5 1.5 0 0 1 3 0v1V5a1.5 1.5 0 0 1 3 0v4V4a1.5 1.5 0 0 1 3 0v5V5a1.5 1.5 0 0 1 3 0v8l-2 2v6z"/>',
   crown: '<path d="M3 18h18M4 8l4 4 4-7 4 7 4-4-2 10H6z"/>', handshake: '<path d="M3 11l4-4 5 3 5-3 4 4-4 4-3-2-2 2-3-2-2 2z"/>', assist: '<path d="M4 18l6-6 3 3 7-7"/><path d="M14 8h6v6"/>',
   list: '<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>', cog: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-2.7 1.1V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-2.7-1.1l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.6 1.6 0 0 0 3.6 15H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.1-2.7l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.6 1.6 0 0 0 9.7 4.6V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 2.7 1.1l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0 1.1 2.7H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5.3z"/>',
+  camera: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
   moon: '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>', sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
   key: '<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3"/>', flag: '<path d="M5 21V4h11l-2 4 2 4H5"/>', person: '<circle cx="12" cy="8" r="4"/><path d="M4 21c.8-4 4-6 8-6s7.2 2 8 6"/>',
 };
@@ -76,6 +77,8 @@ function frame(body) {
     ${S.api.demo ? `<button class="nav" data-act="exitdemo">${ic('out')}Sair da demonstração</button>` : `<button class="nav" data-act="signout">${ic('out')}Sair da conta</button>`}
     <p class="foot">${me ? esc(me.full_name) + '<br>' : ''}<span class="badge ${r === 'diretor' ? 'gold' : r === 'co_diretor' ? 'azul' : r === 'auxiliar' ? 'ok' : ''}">${ROLE[r]}</span><br>Toda quarta, 20h · Temporada ${esc(season())}</p>
   </nav>
+  <div class="deskbar"><button class="icon-btn" data-act="theme" aria-label="${isDark() ? 'Usar modo claro' : 'Usar modo noturno'}">${ic(isDark() ? 'sun' : 'moon')}</button>
+    <button class="me-pill" data-act="sheet" aria-label="Meu perfil" aria-haspopup="dialog"><span class="me-ph">${me && okPhoto(me.photo) ? `<img src="${me.photo}" alt="">` : me ? esc(me.full_name.slice(0, 2).toUpperCase()) : ic('person')}</span><span class="me-tx"><b>${me ? esc(me.nickname || first(me.full_name)) : 'Meu perfil'}</b><small>${ROLE[r]}</small></span>${ic('chev', 'chev')}</button></div>
   <main id="main">${S.api.demo ? '<div class="note"><span>Demonstração com dados fictícios. Nada é salvo.</span><button class="btn sm" data-act="exitdemo">Sair</button></div>' : ''}${body}</main>
   <nav class="tabbar" aria-label="Navegação principal">${NAV.map(link).join('')}</nav>
   ${S.ui.sheet ? sheet() : ''}`;
@@ -357,7 +360,7 @@ function sheet() {
       <label class="field"><span>Posição secundária</span>${posSel('m_pos2', me.pos2, true)}</label><label class="field"><span>Minha foto</span><input id="m_photo" type="file" accept="image/*"></label>
       <div class="two"><button class="btn" data-act="sheetedit">Cancelar</button><button class="btn primary" data-act="saveme">Salvar</button></div>`
     : (() => { const T = table(), t = T[me.id] || { pts: 0, hist: [], j: 0, v: 0, e: 0, d: 0, g: 0, a: 0, apr: 0, cr: 0, pres: 0, faltas: 0 }, rk = order(S.D, T, 'pts').map(x => x.id).indexOf(me.id);
-      return `<div class="prof-head">${avatar(me, 'lg')}<div style="min-width:0"><h2>${esc(me.full_name)}</h2><p class="muted">${me.nickname ? '“' + esc(me.nickname) + '” · ' : ''}<span class="badge azul">${esc(me.position)}</span></p></div><div class="pts"><b class="num">${t.pts}</b><span>pts${rk >= 0 ? ' · ' + (rk + 1) + 'º' : ''}</span></div></div>
+      return `<div class="prof-head"><label class="ph-edit" title="Trocar foto">${avatar(me, 'lg')}<span class="cam">${ic('camera')}</span><input type="file" accept="image/*" data-change="quickphoto" class="sr" aria-label="Trocar foto de perfil"></label><div style="min-width:0"><h2>${esc(me.full_name)}</h2><p class="muted">${me.nickname ? '“' + esc(me.nickname) + '” · ' : ''}<span class="badge azul">${esc(me.position)}</span></p></div><div class="pts"><b class="num">${t.pts}</b><span>pts${rk >= 0 ? ' · ' + (rk + 1) + 'º' : ''}</span></div></div>
       ${statsGrid(me, t)}<section class="stack">${panelHead('chart', 'Evolução dos pontos')}${chartLine(t.hist)}</section><section class="stack">${panelHead('flag', 'Últimos jogos')}${recent(me.id)}</section>
       <section class="stack">${panelHead('person', 'Dados do perfil')}<dl class="dl">${[['Nome completo', me.full_name], ['Apelido', me.nickname], ['Posição', me.position], ['Posição secundária', me.pos2], ['Camisa', me.shirt], ['Pé preferido', me.foot], ['Cargo', ROLE[role()]]].map(([k, v]) => `<div><dt>${k}</dt><dd>${v != null && v !== '' ? esc(v) : '<span class="muted">—</span>'}</dd></div>`).join('')}</dl><button class="btn" data-act="sheetedit">Editar meus dados</button></section>`; })();
   return `<div class="sheet-scrim" data-act="sheet"></div><aside class="sheet" role="dialog" aria-modal="true" aria-label="Meu perfil"><button class="icon-btn x" data-act="sheet" aria-label="Fechar">${ic('x')}</button><div class="inner">${body}</div></aside>`;
@@ -461,6 +464,7 @@ document.addEventListener('click', async e => {
 });
 document.addEventListener('change', async e => {
   const k = e.target.dataset.change; if (!k) return;
+  if (k === 'quickphoto') { const f = e.target.files[0], me = myPlayer(); if (!f || !me) return; try { const photo = await photoFromFile(f); await run(() => S.api.updatePlayer(me.id, { photo }), 'Foto atualizada.'); } catch { toast('Não consegui ler essa foto. Tente outra.'); } return; }
   if (k === 'season') { S.ui.season = e.target.value; render(); }
   if (k === 'auxmatch') { const ps = slotsOf(S.D, e.target.value).filter(played); $('#a_p').innerHTML = ps.map(s => `<option value="${esc(s.player_id)}">${esc(player(s.player_id).full_name)} (${TEAM[s.team]})</option>`).join(''); }
   if (k === 'setrole') { const r = S.D.roles.find(x => x.user_id === e.target.dataset.id); await run(() => S.api.setRole(r.user_id, e.target.value, r.status), 'Cargo atualizado.'); }
