@@ -1,6 +1,7 @@
-import { liveApi, demoApi } from './api.js?v=19';
+import { liveApi, demoApi } from './api.js?v=20';
+import { MASCOT } from './mascot.js?v=20';
 import { POS, POSAB, SLOT_AB, SLOT_NAME, TEAM, ROLE, DEF_RULES, RULE_NAMES, RANKS, HALL, esc, today, fdate, fmonth, hhmm, first, okPhoto,
-  rulesFor, slotsOf, grid, played, matchStats, compute, order, winners, photoFromFile } from './logic.js?v=19';
+  rulesFor, slotsOf, grid, played, matchStats, compute, order, winners, photoFromFile } from './logic.js?v=20';
 
 /* ---------- ícones (traço único, estilo Lucide) ---------- */
 const P = {
@@ -23,8 +24,8 @@ const SIL = '<svg viewBox="0 0 40 40" aria-hidden="true" style="width:80%;height
 
 /* ---------- tema claro/noturno ---------- */
 const isDark = () => document.documentElement.dataset.theme === 'dark';
-function setTheme(t) { document.documentElement.dataset.theme = t; const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = t === 'dark' ? '#000000' : '#ffc61a'; try { localStorage.setItem('tema', t); } catch {} }
-(() => { let t = null; try { t = localStorage.getItem('tema'); } catch {} setTheme(t || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')); })();
+function setTheme(t) { document.documentElement.dataset.theme = t; const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = '#000000'; try { localStorage.setItem('tema', t); } catch {} }
+(() => { let t = null; try { t = localStorage.getItem('tema'); } catch {} setTheme(t || 'dark'); })();
 
 /* ---------- estado ---------- */
 const S = { api: null, D: null, uid: null, route: 'inicio', ui: { rank: 'pts', statSort: 'pts', season: null, jm: null, menu: null, drawer: false, sheet: false, sheetEdit: false, form: null }, seen: new Set(), lastConf: {}, authMode: 'in' };
@@ -170,7 +171,7 @@ function countdown(m) {
 }
 V.inicio = () => {
   const ms = sorted(), nx = upcoming()[0], last = ms.filter(m => m.status === 'encerrada').pop(), me = myPlayer();
-  let L = `<header class="hello"><h1>${me ? `Fala, ${esc(me.nickname || first(me.full_name))}!` : 'Bem-vindo!'}</h1><p>Acabou o “eu joguei bem”. Agora tem número para provar!</p></header>`;
+  let L = `<header class="hello hero-card"><div class="hero-tx"><h1>${me ? `Fala, ${esc(me.nickname || first(me.full_name))}!` : 'Bem-vindo!'}</h1><p>Acabou o “eu joguei bem”. Agora tem número para provar!</p></div><div class="hero-mascot">${MASCOT}</div></header>`;
   if (nx) {
     const rows = slotsOf(S.D, nx.id), c = rows.filter(s => s.confirmed).length, mine = me && rows.find(s => s.player_id === me.id);
     const stt = myStatus(nx);
@@ -382,7 +383,7 @@ function authView(err = '') {
       <div class="ah-cards">${mini('vm', 88, 'GOL', 'Rafa', 0, 50, 17, .6)}${mini('vm', 84, 'ZAG', 'Thiago', 1, 24, 36, .9)}${mini('free', '', 'MEI', 'Livre', 2, 76, 36, .9)}${mini('az you', 91, 'ATA', 'Você?', 3, 50, 57, 1.4)}${mini('az', 86, 'MEI', 'Bruno', 4, 25, 79, 1.1)}${mini('az', 85, 'ZAG', 'Caio', 5, 75, 79, 1.1)}</div><span class="ah-scan"></span>
     </section>
     <form class="auth-box" data-form="auth" novalidate>
-    <div class="auth-title"><img class="logo-art" src="mascote.svg" alt=""><h1>Talento <b>Futebol</b></h1><p>Acabou o “eu joguei bem”. Agora tem número para provar!</p>
+    <div class="auth-title"><div class="auth-mascot">${MASCOT}</div><h1>Talento <b>Futebol</b></h1><p>Acabou o “eu joguei bem”. Agora tem número para provar!</p>
       <ul class="ah-chips"><li>${ic('cal')}Escalação</li><li>${ic('check')}Presença</li><li>${ic('chart')}Ranking</li></ul></div>
     <div class="seg auth-seg" role="group" aria-label="Entrar ou criar conta"><span class="seg-pill" style="transform:translateX(${up ? '100%' : '0'})"></span><button type="button" data-act="authmode" data-id="in" aria-pressed="${!up}">Entrar</button><button type="button" data-act="authmode" data-id="up" aria-pressed="${up}">Criar conta</button></div>
     <section class="panel auth-panel">
@@ -402,7 +403,7 @@ function render() {
   if (!S.api) return;
   document.body.classList.toggle('is-auth', !S.uid || !S.D);
   if (!S.uid) { root().innerHTML = authView(S.authErr); return; }
-  if (!S.D) { root().innerHTML = S.loadErr ? `<div class="auth"><div class="auth-box"><div class="auth-title"><img class="logo-art" src="mascote.svg" alt=""><h1>Talento <b>Futebol</b></h1><p>${esc(S.loadErr)}</p></div><button class="btn primary" onclick="location.reload()">Recarregar</button><button class="btn ghost" data-act="signout">Sair da conta</button></div></div>` : `<main><div class="skeleton"></div><div class="skeleton"></div></main>`; return; }
+  if (!S.D) { root().innerHTML = S.loadErr ? `<div class="auth"><div class="auth-box"><div class="auth-title"><div class="auth-mascot">${MASCOT}</div><h1>Talento <b>Futebol</b></h1><p>${esc(S.loadErr)}</p></div><button class="btn primary" onclick="location.reload()">Recarregar</button><button class="btn ghost" data-act="signout">Sair da conta</button></div></div>` : `<div class="loader" role="status"><div class="loader-mascot">${MASCOT}</div><p>Aquecendo o time…</p></div>`; return; }
   const [v, ...rest] = S.route.split('-'), id = rest.join('-');
   const html = (V[v] || V.inicio)(id);
   const keep = document.activeElement && document.activeElement.id, y = scrollY;
@@ -507,7 +508,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && (S.ui.shee
   S.route = location.hash.slice(1) || 'inicio';
   if (new URLSearchParams(location.search).has('demo')) { await A.demo(); return; }
   try { S.api = await liveApi(); }
-  catch (e) { console.error(e); root().innerHTML = `<div class="auth"><div class="auth-box"><div class="auth-title"><img class="logo-art" src="mascote.svg" alt=""><h1>Talento <b>Futebol</b></h1><p>Não foi possível conectar. Confira a internet e recarregue a página.</p></div><button class="btn ghost" data-act="demo">${ic('play')}Ver demonstração</button></div></div>`; S.api = { demo: false }; return; }
+  catch (e) { console.error(e); root().innerHTML = `<div class="auth"><div class="auth-box"><div class="auth-title"><div class="auth-mascot">${MASCOT}</div><h1>Talento <b>Futebol</b></h1><p>Não foi possível conectar. Confira a internet e recarregue a página.</p></div><button class="btn ghost" data-act="demo">${ic('play')}Ver demonstração</button></div></div>`; S.api = { demo: false }; return; }
   S.uid = await S.api.session();
   S.api.onAuth(uid => { if (uid !== S.uid) { S.uid = uid; S.D = null; uid ? reload() : render(); } });
   S.api.subscribe(() => S.uid && reload());
