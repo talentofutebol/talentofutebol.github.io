@@ -1,7 +1,7 @@
-import { liveApi, demoApi } from './api.js?v=21';
-import { MASCOT } from './mascot.js?v=21';
+import { liveApi, demoApi } from './api.js?v=22';
+import { MASCOT } from './mascot.js?v=22';
 import { POS, POSAB, SLOT_AB, SLOT_NAME, TEAM, ROLE, DEF_RULES, RULE_NAMES, RANKS, HALL, esc, today, fdate, fmonth, hhmm, first, okPhoto,
-  rulesFor, slotsOf, grid, played, matchStats, compute, order, winners, photoFromFile } from './logic.js?v=21';
+  rulesFor, slotsOf, grid, played, matchStats, compute, order, winners, photoFromFile } from './logic.js?v=22';
 
 /* ---------- ícones (traço único, estilo Lucide) ---------- */
 const P = {
@@ -147,11 +147,11 @@ function cardMenu(m) {
   const where = pid => { const r = rows.find(x => x.player_id === pid); return r ? ` (está em ${TEAM[r.team]} · ${SLOT_NAME[r.slot]})` : ''; };
   const opts = S.D.players.filter(x => x.active && (!p || x.id !== p.id)).sort((a, b) => a.full_name.localeCompare(b.full_name, 'pt-BR'))
     .map(x => `<option value="${esc(x.id)}">${esc(x.full_name)}${where(x.id)}</option>`).join('');
-  const head = `<div class="row"><span class="grow"><b>${TEAM[team]} · ${SLOT_NAME[slot]}</b><br><small class="muted">${p ? `${esc(p.full_name)} · ${row.confirmed ? 'presença confirmada' : 'ainda não confirmou'}` : 'Vaga livre'}</small></span><button class="icon-btn" data-act="menuclose" aria-label="Fechar">${ic('x')}</button></div>`;
+  const head = `<div class="row"><span class="grow"><small class="pop-k ${team}">${TEAM[team]} · ${SLOT_NAME[slot]}</small><b class="pop-name">${p ? esc(p.full_name) : 'Vaga livre'}</b>${p ? `<small class="pop-st ${row.confirmed ? 'ok' : ''}">${row.confirmed ? 'Presença confirmada' : 'Ainda não confirmou'}</small>` : ''}</span><button class="icon-btn" data-act="menuclose" aria-label="Fechar">${ic('x')}</button></div>`;
   const cur = p ? `<div class="wrap"><button class="btn ${row.confirmed ? '' : 'primary '}sm" data-act="admconfirm" data-id="${esc(m.id)}" data-p="${esc(p.id)}" data-v="${row.confirmed ? '0' : '1'}">${row.confirmed ? 'Tirar presença' : 'Confirmar presença'} de ${esc(first(p.full_name))}</button><button class="btn danger sm" data-act="admrelease" data-id="${esc(m.id)}" data-p="${esc(p.id)}">Tirar da vaga</button></div>` : '';
   const put = opts ? `<label class="field"><span>${p ? 'Trocar por outro jogador' : 'Colocar jogador nesta vaga'}</span><select id="adm_p">${opts}</select></label>
     <div class="wrap"><button class="btn primary sm" data-act="admplace" data-id="${esc(m.id)}" data-c="1">Colocar com presença confirmada</button><button class="btn sm" data-act="admplace" data-id="${esc(m.id)}" data-c="0">Colocar sem confirmar</button>${me && (!p || me.id !== p.id) ? `<button class="btn ghost sm" data-act="takespot" data-id="${esc(m.id)}">Colocar eu aqui</button>` : ''}</div>` : '';
-  return `<div class="sheet-inline" role="dialog" aria-label="Opções da vaga">${head}${cur}${put}</div>`;
+  return `<div class="pop-scrim" data-act="menuclose" aria-hidden="true"></div><div class="sheet-inline pop" role="dialog" aria-modal="true" aria-label="Opções da vaga">${head}${cur}${put}</div>`;
 }
 function rsvpBox(m) {
   const me = myPlayer(), rows = slotsOf(S.D, m.id), mine = me && rows.find(s => s.player_id === me.id), free = 14 - rows.length;
@@ -415,6 +415,8 @@ function render() {
   const html = (V[v] || V.inicio)(id);
   const keep = document.activeElement && document.activeElement.id, y = scrollY;
   root().innerHTML = frame(html);
+  document.querySelectorAll('body > .pop, body > .pop-scrim').forEach(x => x.remove());
+  root().querySelectorAll('.pop-scrim, .pop').forEach(x => document.body.appendChild(x));
   if (S.prevRoute !== S.route) { const mn = document.getElementById('main'); if (mn) mn.classList.add('enter'); S.prevRoute = S.route; }
   if (keep && document.getElementById(keep)) document.getElementById(keep).focus({ preventScroll: true });
   scrollTo(0, y);
@@ -480,6 +482,7 @@ const A = {
   async demo() { S.api = demoApi(); S.uid = 'demo-me'; S.ui.season = '2027'; S.D = await S.api.load(); go('jogos'); toast('Demonstração: nada é salvo.'); },
   exitdemo() { location.hash = ''; location.reload(); },
 };
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && S.ui && S.ui.menu) { S.ui.menu = null; render(); } });
 document.addEventListener('pointermove', e => {
   const h = e.target.closest && e.target.closest('.auth-hero'); if (!h || e.pointerType !== 'mouse') return;
   const r = h.getBoundingClientRect(); h.style.setProperty('--mx', ((e.clientX - r.left) / r.width - .5).toFixed(3)); h.style.setProperty('--my', ((e.clientY - r.top) / r.height - .5).toFixed(3));
