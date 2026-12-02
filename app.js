@@ -1,6 +1,6 @@
-import { liveApi, demoApi } from './api.js?v=11';
+import { liveApi, demoApi } from './api.js?v=12';
 import { POS, POSAB, SLOT_AB, SLOT_NAME, TEAM, ROLE, DEF_RULES, RULE_NAMES, RANKS, HALL, esc, today, fdate, fmonth, hhmm, first, okPhoto,
-  rulesFor, slotsOf, grid, played, matchStats, compute, order, winners, photoFromFile } from './logic.js?v=11';
+  rulesFor, slotsOf, grid, played, matchStats, compute, order, winners, photoFromFile } from './logic.js?v=12';
 
 /* ---------- ícones (traço único, estilo Lucide) ---------- */
 const P = {
@@ -65,12 +65,12 @@ function frame(body) {
   const link = ([k, n, i]) => `<a href="#${k}" data-go="${k}" ${cur(k) ? 'aria-current="page"' : ''}>${ic(i)}${n}</a>`;
   const extra = [['estatisticas', 'Estatísticas', 'chart'], ['elenco', 'Elenco', 'users'], ['hall', 'Hall da Family', 'trophy'], ['diretoria', isAux() ? 'Painel do Auxiliar' : 'Diretoria', 'shield']];
   return `<header class="top"><button class="icon-btn" data-act="drawer" aria-label="Abrir menu" aria-expanded="${S.ui.drawer}">${ic('menu')}</button>
-    <span class="brand"><img src="icon.png" alt="">Talento <b>Futebol</b></span>
+    <span class="brand"><img src="personagem-rosto.svg" alt="">Talento <b>Futebol</b></span>
     <button class="icon-btn moon" data-act="theme" aria-label="${isDark() ? 'Usar modo claro' : 'Usar modo noturno'}">${ic(isDark() ? 'sun' : 'moon')}</button>
     <button class="me" data-act="sheet" aria-label="Meu perfil">${me && okPhoto(me.photo) ? `<img src="${me.photo}" alt="">` : me ? esc(me.full_name.slice(0, 2).toUpperCase()) : ic('person')}</button></header>
   ${S.ui.drawer ? '<div class="drawer-scrim" data-act="drawer"></div>' : ''}
   <nav class="drawer ${S.ui.drawer ? 'open' : ''}" aria-label="Menu">
-    <div class="head"><span class="brand"><img src="icon.png" alt="">Talento <b>Futebol</b></span><button class="icon-btn close" data-act="drawer" aria-label="Fechar menu">${ic('x')}</button></div>
+    <div class="head"><span class="brand"><img src="personagem-rosto.svg" alt="">Talento <b>Futebol</b></span><button class="icon-btn close" data-act="drawer" aria-label="Fechar menu">${ic('x')}</button></div>
     ${NAV.map(link).join('')}<hr>${extra.map(link).join('')}<hr>
     <button class="nav" data-act="sheet">${ic('person')}Meu perfil</button>
     <button class="theme-toggle" role="switch" aria-checked="${isDark()}" data-act="theme">${ic('moon')}Modo noturno<span class="sw" aria-hidden="true"></span></button>
@@ -368,11 +368,11 @@ function sheet() {
 /* ---------- entrar / criar conta ---------- */
 function authView(err = '') {
   const up = S.authMode === 'up';
-  const mini = (cls, n, pos, name, d) => `<div class="mc ${cls}" style="--d:${d}s"><b>${n}</b><small>${pos}</small><i>${cls === 'free' ? '' : ic('person')}</i><u>${name}</u></div>`;
+  const mini = (cls, n, pos, name, d) => `<div class="mc ${cls}" style="--d:${d}s"><b>${n}</b><small>${pos}</small><i>${cls === 'free' ? '' : cls.includes('you') ? '<img src="personagem-rosto.svg" alt="">' : ic('person')}</i><u>${name}</u></div>`;
   return `<div class="auth">
     <section class="auth-hero" aria-hidden="true">
       <div class="ah-pitch"><span class="ah-line"></span><span class="ah-circle"></span><span class="ah-box t"></span><span class="ah-box b"></span><span class="ah-ball"></span></div>
-      <div class="ah-cards">${mini('vm', 88, 'GOL', 'Rafa', 0)}${mini('az', 91, 'ATA', 'Você?', .6)}${mini('free', '', 'MEI', 'Livre', 1.2)}</div>
+      <div class="ah-cards">${mini('vm', 88, 'GOL', 'Rafa', 0)}${mini('az you', 91, 'ATA', 'Você?', .6)}${mini('free', '', 'MEI', 'Livre', 1.2)}</div>
     </section>
     <form class="auth-box" data-form="auth" novalidate>
     <div class="auth-title"><img class="logo-art" src="logo.jpg" alt="Futebol da Galera"><h1>Talento <b>Futebol</b></h1><p>Acabou o “eu joguei bem”. Agora tem número para provar!</p>
