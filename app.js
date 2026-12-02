@@ -1,12 +1,12 @@
 // Talento Futebol — app (telas, ações e renderização).
 // Mapa do arquivo: ícones → tema → estado e auxiliares → rotas → moldura (topo, menu, barra) →
 // ranking → campo e cartinhas → telas (V.*) → formulários → Diretoria → perfil → entrar → render → ações (A.*) → eventos → início.
-import { liveApi, demoApi } from './api.js?v=27';
-import { MASCOT } from './mascot.js?v=27';
+import { liveApi, demoApi } from './api.js?v=28';
+import { MASCOT } from './mascot.js?v=28';
 import {
   POS, POSAB, SLOT_AB, SLOT_NAME, TEAM, ROLE, DEF_RULES, RULE_NAMES, GK_WEIGHTS, GK_MIN, RANKS, HALL, esc, today, fdate, fmonth, hhmm, first, okPhoto,
   rulesFor, slotsOf, grid, played, matchStats, compute, order, winners, photoFromFile
-} from './logic.js?v=27';
+} from './logic.js?v=28';
 
 /* ---------- ícones (traço único, estilo Lucide) ---------- */
 const P = {
@@ -365,8 +365,9 @@ function resultForm(m) {
   }).join('');
   const aux = S.D.stats.filter(e => e.match_id === m.id && e.source === 'auxiliar');
   const people = slotsOf(S.D, m.id).map(s => player(s.player_id));
-  return `<section class="panel">${panelHead('flag', m.status === 'encerrada' ? 'Editar resultado' : 'Registrar resultado')}
-    <div class="two"><label class="field"><span class="t-azul">Gols do Azul</span><input id="r_azul" type="number" min="0" inputmode="numeric" value="${m.score_azul ?? 0}"></label><label class="field"><span class="t-vermelho">Gols do Vermelho</span><input id="r_vermelho" type="number" min="0" inputmode="numeric" value="${m.score_vermelho ?? 0}"></label></div>
+  return `<section class="panel" id="resform">${panelHead('flag', m.status === 'encerrada' ? 'Editar resultado' : 'Registrar resultado')}
+    <div class="two res-score"><label class="field"><span class="t-azul">Gols do Azul</span><input id="r_azul" class="auto-score" type="number" readonly tabindex="-1" value="${m.score_azul ?? 0}"></label><label class="field"><span class="t-vermelho">Gols do Vermelho</span><input id="r_vermelho" class="auto-score" type="number" readonly tabindex="-1" value="${m.score_vermelho ?? 0}"></label></div>
+    <p class="muted small">O placar é a soma automática dos gols dos jogadores marcados como “Jogou” em cada time.</p>
     ${['azul', 'vermelho'].map(t => `<div class="team-block ${t}"><h3>${TEAM[t]}</h3><div>${rows(t) || '<p class="muted" style="padding:8px 0">Ninguém nesta equipe.</p>'}</div></div>`).join('')}
     ${aux.length ? `<p class="muted small">Lançamentos de auxiliares nesta partida (somados à parte): ${aux.map(e => `${esc(player(e.player_id).full_name)} +${e.goals}G +${e.assists}A`).join(' · ')}</p>` : ''}
     <label class="field"><span>Craque da partida <small class="muted">(a votação da galera define o craque; esta escolha vale no empate ou sem votos)</small></span><select id="r_mvp"><option value="">Não definido</option>${people.map(p => `<option value="${esc(p.id)}" ${m.mvp === p.id ? 'selected' : ''}>${esc(p.full_name)}</option>`).join('')}</select></label>
@@ -614,6 +615,7 @@ function render() {
   root().innerHTML = frame(html);
   document.querySelectorAll('body > .pop, body > .pop-scrim').forEach(x => x.remove());
   root().querySelectorAll('.pop-scrim, .pop').forEach(x => document.body.appendChild(x));
+  sumScore();
   if (S.prevRoute !== S.route) {
     const mn = document.getElementById('main');
     if (mn) mn.classList.add('enter');
@@ -622,6 +624,20 @@ function render() {
   if (keep && document.getElementById(keep)) document.getElementById(keep).focus({ preventScroll: true });
   scrollTo(0, y);
 }
+
+/* placar do formulário de resultado = soma dos gols de quem jogou em cada time */
+function sumScore() {
+  const f = $('#resform'); if (!f) return;
+  for (const t of ['azul', 'vermelho']) {
+    let n = 0;
+    f.querySelectorAll(`.team-block.${t} .res-row`).forEach(r => {
+      const pl = r.querySelector('[data-k="played"]'), g = r.querySelector('[data-k="goals"]');
+      if (pl && pl.checked && g) n += Math.max(0, Math.floor(+g.value || 0));
+    });
+    const out = $('#r_' + t); if (out && +out.value !== n) { out.value = n; out.classList.remove('bump'); void out.offsetWidth; out.classList.add('bump'); }
+  }
+}
+document.addEventListener('input', e => { if (e.target.closest && e.target.closest('#resform .res-row')) sumScore(); });
 
 /* ---------- ações ---------- */
 const val = s => ($(s) || {}).value;
